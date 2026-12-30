@@ -1,0 +1,5 @@
+.depth {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: var(--ui-font-body-sm);
+}

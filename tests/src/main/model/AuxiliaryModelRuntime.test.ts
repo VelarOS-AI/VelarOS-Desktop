@@ -139,6 +139,7 @@ void test('context management follows each chat by default and resolves an overr
   const { chatConfig, systemConfig, selectModel } = fixture()
   const seen: string[] = []
   const purposes: (string | undefined)[] = []
+  const depths: unknown[] = []
   const config = createConversationConfiguration({
     read: () => ({ chat: chatConfig, system: systemConfig }),
     selectModel,
@@ -155,6 +156,7 @@ void test('context management follows each chat by default and resolves an overr
           supportedInputModalities: ['text'],
           provider: (_model, options) => {
             purposes.push(options?.purpose)
+            depths.push(Reflect.get(options ?? {}, 'auxiliaryReasoningLevel'))
             return {
               supportedUrls: {},
               doGenerate: async () => assert.fail('unexpected generate'),
@@ -241,8 +243,21 @@ void test('context management follows each chat by default and resolves an overr
   assert.equal(authorized.allowSkillCapture?.(), false)
   assert.equal(authorized.allowAutomaticMemory?.(), true)
   assert.equal(authorized.allowBrief?.(), true)
+  let prior = 0
+  for (const level of ['low', 'medium', 'high', 'xhigh', 'max'] as const) {
+    systemConfig.auxiliaryModel.reasoningLevel = level
+    const custom = await configure()
+    assert(custom.assistantModel)
+    const helper = await custom.assistantModel(signal, 'decision')
+    assert.deepEqual(depths.slice(-2), [undefined, level])
+    assert.equal(authorized.allowBrief?.(), true)
+    const reserve = helper.limits.reasoningReserveTokens ?? 0
+    assert.ok(reserve > prior)
+    prior = reserve
+  }
   systemConfig.auxiliaryModel.enabled = false
   const disabled = await configure()
   assert.equal(disabled.assistantModel, false)
+  assert.equal(disabled.allowToolSetup?.(), true)
   assert.equal(disabled.allowAutomaticMemory?.(), false)
 })

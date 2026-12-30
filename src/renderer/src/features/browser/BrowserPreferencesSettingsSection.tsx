@@ -32,11 +32,11 @@ export function BrowserPreferencesSettingsSection(): ReactElement {
         >
           <Select
             size="sm"
-            value={config?.searchEngine ?? null}
+            value={config?.searchEngine ?? ''}
             disabled={!browser.isReady}
             options={searchEngineOptions}
             onChange={(value) => {
-              void setConfig({ searchEngine: value })
+              if (value) void setConfig({ searchEngine: value })
             }}
           />
         </SettingsRow>

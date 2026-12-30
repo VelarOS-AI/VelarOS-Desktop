@@ -7,6 +7,7 @@ import {
 } from '@velaros-ai/ui/conversation'
 
 import { GoalDockCard } from '@/components/business/GoalDockCard'
+import { ReviewAfterMessage } from '@/components/chat/conversation/ConversationReview'
 import { ChatForkButton } from '@/components/chat/conversation/ChatForkButton'
 import { ChatForwardButton } from '@/components/chat/conversation/ChatForwardButton'
 import { MessageFileChangeSummary } from '@/components/chat/conversation/MessageFileChangeSummary'
@@ -106,6 +107,7 @@ export const desktopConversationRenderSlots: ConversationRenderSlots = {
       )}
     >
       {children}
+      <ReviewAfterMessage messageId={message.id} />
     </RenderErrorBoundary>
   ),
   // 回答末尾的本轮改动卡（项目会话）：改了哪些文件、各增删多少行，展开看差异、点开进项目舞台；不带回推。

@@ -62,6 +62,8 @@ import {
   type ChatGenerateSuggestionsResponse,
   type ChatHookSendTaskEvent,
   type ChatHookTaskFailureRequest,
+  type ChatReview,
+  type ChatReviewAnswer,
   type ChatListWorkingNotesRequest,
   type ChatReadWorkingNoteRequest,
   type ChatSendRequest,
@@ -261,6 +263,9 @@ interface RendererIpcMethodTable {
   loadRunChangesPatch: (
     request: ChatLoadRunChangesPatchRequest
   ) => Promise<Result<ChatLoadRunChangesPatchResponse>>
+  getReview: (request: { sessionId: string }) => Promise<Result<ChatReview[]>>
+  answerReview: (request: ChatReviewAnswer) => Promise<Result<boolean>>
+  onReviewChanged: (listener: (event: { sessionId: string }) => void) => () => void
   listWorkingNotes: (request: ChatListWorkingNotesRequest) => Promise<Result<ChatWorkingNotesPage>>
   readWorkingNote: (request: ChatReadWorkingNoteRequest) => Promise<Result<RuntimeNoteContent>>
   onWorkingNotesChanged: (listener: (event: { sessionId: string }) => void) => () => void
@@ -513,6 +518,9 @@ export interface RendererIpcApi {
     | 'loadOlderMessages'
     | 'loadWorkerThreadDetail'
     | 'loadRunChangesPatch'
+    | 'getReview'
+    | 'answerReview'
+    | 'onReviewChanged'
     | 'listWorkingNotes'
     | 'readWorkingNote'
     | 'onWorkingNotesChanged'

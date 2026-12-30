@@ -23,6 +23,7 @@ import {
   buildDebugEvaluationCsv,
   type DebugEvaluationReport,
   filterDebugEvaluationReports,
+  visibleEvaluationIssues,
 } from '@/utils/debug/debugEvaluation'
 import { formatDebugModel } from '@/utils/debug/debugTurns'
 import { downloadTextFile } from '@/utils/dom/download.utils'
@@ -72,11 +73,6 @@ const Dimensions = [
       'blockedCompletions',
       'rejected',
       'pendingResponses',
-      'executionSuccessRate',
-      'executions',
-      'failedExecutions',
-      'cancelledExecutions',
-      'pendingExecutions',
       'workers',
       'failedWorkers',
     ],
@@ -94,7 +90,6 @@ const Dimensions = [
       'cacheWriteTokens',
       'repairs',
       'repairTokens',
-      'repeatedPrograms',
     ],
   },
 ] as const
@@ -346,7 +341,7 @@ function EvaluationRun({
   turnNumbers: ReadonlyMap<number, number>
   onInspect: (sequence: number) => void
 }): ReactElement {
-  const { findings } = report
+  const findings = visibleEvaluationIssues(report)
   const { t } = useI18n()
   const download = (): void =>
     downloadTextFile(
@@ -407,7 +402,7 @@ const CompareMetrics = [
   'inputTokens',
   'outputTokens',
   'cacheTokenRate',
-  'failedExecutions',
+  'firstTextP95Ms',
 ] as const
 
 function MoreStats({

@@ -11,3 +11,14 @@ import { isEmpty } from '@velaros-ai/velaros/core'
 export function clearChatSuggestionItems(current: ChatSuggestionItem[]): ChatSuggestionItem[] {
   return isEmpty(current) ? current : []
 }
+
+/** 草稿清空、切换会话、同一回合重新挂载时也不再取已作废的建议。 */
+export class FollowUpOwnership {
+  private readonly discarded = new Map<string, string>()
+  public accepts(sessionId: string, inputId: string) {
+    return this.discarded.get(sessionId) !== inputId
+  }
+  public discard(sessionId: string, inputId: string) {
+    this.discarded.set(sessionId, inputId)
+  }
+}

@@ -21,7 +21,7 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
 
   return (
     <SettingsSection title={t('settings.tabModel')}>
-      <AppConfigStatus status={footer.configStatus} showSaving={false} />
+      <AppConfigStatus status={footer.configStatus} />
       <ModelProviderConfigCard
         cardRef={providerCardRef}
         control={providerCard.control}

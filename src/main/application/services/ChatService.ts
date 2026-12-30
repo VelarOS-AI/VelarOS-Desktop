@@ -1,6 +1,7 @@
 import type { ChatUpdateGoalLifecycleRequest } from '@velaros/ipc'
 import type {
   ChatDebugTraceRequest,
+  ChatReviewAnswer,
   ChatListWorkingNotesRequest,
   ChatReadWorkingNoteRequest,
 } from '@velaros/ipc'
@@ -186,6 +187,17 @@ class ChatService {
     payload?: ChatStreamSnapshotRequest
   ): ReturnType<StreamRecoveryStoreApi['getSnapshots']> {
     return this.options.streamRecovery.getSnapshots(payload?.cursors)
+  }
+
+  public subscribeReviewChanged(listener: (sessionId: string) => void) {
+    return this.conversationRuntime.reviews.subscribe(listener)
+  }
+  public async handleGetReview(sessionId: string) {
+    return this.conversationRuntime.reviews.read(sessionId)
+  }
+  public async handleAnswerReview(answer: ChatReviewAnswer) {
+    this.options.assertSessionWritable(answer.sessionId)
+    return this.conversationRuntime.reviews.answer(answer)
   }
 
   public subscribeWorkingNotesChanged(listener: (sessionId: string) => void): () => void {

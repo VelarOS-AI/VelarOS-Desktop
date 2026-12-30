@@ -32,7 +32,10 @@ const boundaryModules = {
     }, people: {
       listPeople: async () => ports().people.catalog(),
       onPeopleChanged: () => () => {},
-    }, app: { account: {
+    }, app: {
+      onUpdateStateChanged: () => () => {},
+      getUpdateState: async () => ({ ok: true,data: {revision:0,phase:'idle',channel:'stable',currentVersion:'test'} }),
+      account: {
       onCloudAccountSnapshotChanged: () => () => {},
       onCloudAccountSessionInvalidated: () => () => {},
     } } };
@@ -97,6 +100,10 @@ test('custom search uses the model key layout and reflects verification and swit
   timeout: 60000,
 }, async () => {
   await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+    const selectWarnings = []
+    page.on('console', (message) => {
+      if (message.text().includes('Select is changing from')) selectWarnings.push(message.text())
+    })
     await open(page, url, { showWebSearch: true })
     await hydrate(page)
     const browser = { provider: 'browser', tavilyConfigured: false, custom: null }
@@ -118,6 +125,7 @@ test('custom search uses the model key layout and reflects verification and swit
     const verify = row.getByRole('button', { name: 'settings.webSearchVerify' })
     assert.equal(await row.getAttribute('data-control'), 'md')
     assert.equal(await page.locator('#browser-settings input[type=password]').count(), 0)
+    assert.deepEqual(selectWarnings, [])
     assert.equal(await verify.isDisabled(), true)
 
     await key.fill(' rejected-key ')

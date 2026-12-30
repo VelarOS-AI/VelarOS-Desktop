@@ -184,7 +184,6 @@ export function activeMemoryScope(
   analytics?: ProductAnalyticsMetricsApi,
   owner: 'user' | 'person' | 'project' = 'project'
 ): MemoryScopeApi {
-  if (!activation && !analytics) return scope
   const active = (signal?: AbortSignal): AbortSignal => {
     const current = activation
       ? featureRequestSignal(activation, signal)

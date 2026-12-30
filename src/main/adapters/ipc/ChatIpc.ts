@@ -56,6 +56,17 @@ class ChatIpc extends IpcEndpoint {
         typedIpc.renderer.broadcast(IpcChannel.Chat_WorkingNotesChanged, { sessionId })
       })
     )
+    this.onRelease(
+      this.chatService.subscribeReviewChanged((sessionId) => {
+        typedIpc.renderer.broadcast(IpcChannel.Chat_ReviewChanged, { sessionId })
+      })
+    )
+    this.handleResult(IpcChannel.Chat_GetReview, (_event, payload) =>
+      this.chatService.handleGetReview(payload.sessionId)
+    )
+    this.handleResult(IpcChannel.Chat_AnswerReview, (_event, payload) =>
+      this.chatService.handleAnswerReview(payload)
+    )
     this.handleResult(IpcChannel.Chat_ListWorkingNotes, (_event, payload) =>
       this.chatService.handleListWorkingNotes(payload)
     )

@@ -21,9 +21,10 @@ import type { ChatRuntimeState, ChatSession } from '@/hooks/chat/runtime/models/
 import { rendererIpc } from '@/ipc'
 import { resolveEffectiveProviderModelSelection } from '@/utils/model/modelOptions.utils'
 
-import { clearChatSuggestionItems } from './chatSuggestionState.pure'
+import { clearChatSuggestionItems, FollowUpOwnership } from './chatSuggestionState.pure'
 
 const log = Log.tag('chat-suggestions')
+const followUpOwnership = new FollowUpOwnership()
 const responseCache = new Map<string, ChatSuggestionItem[]>()
 
 export interface ChatSuggestionsState {
@@ -38,6 +39,7 @@ interface UseChatSuggestionsOptions {
   locale: AppLocale
   messages: ChatSession['messages']
   runtime: ChatRuntimeState
+  nextStepStarted: boolean
   isStreaming: boolean
 }
 
@@ -47,6 +49,7 @@ export function useChatSuggestions({
   messages,
   runtime,
   isStreaming,
+  nextStepStarted,
 }: UseChatSuggestionsOptions): ChatSuggestionsState {
   const { modelProvider } = useAppConfig()
   const { features } = useFeatureCatalog()
@@ -161,7 +164,11 @@ export function useChatSuggestions({
   useEffect(() => {
     setFollowUp(undefined)
     setSelectedFollowUpId(null)
+    if (inputId && runtime.status === 'completed' && nextStepStarted)
+      followUpOwnership.discard(currentSession.id, inputId)
     if (
+      nextStepStarted ||
+      (inputId && !followUpOwnership.accepts(currentSession.id, inputId)) ||
       !followUpEnabled ||
       !diskSessionHydrated ||
       isStreaming ||
@@ -179,7 +186,7 @@ export function useChatSuggestions({
         inputId,
       })
       .then((result) => {
-        if (active)
+        if (active && followUpOwnership.accepts(currentSession.id, inputId))
           setFollowUp({ key: followUpKey, suggestions: Result.unwrap(result).suggestions })
       })
       .catch((error) => {
@@ -192,6 +199,7 @@ export function useChatSuggestions({
     currentSession.id,
     personId,
     diskSessionHydrated,
+    nextStepStarted,
     followUpEnabled,
     followUpKey,
     inputId,
@@ -205,6 +213,7 @@ export function useChatSuggestions({
     landing: enabled ? landing : [],
     followUp:
       followUpEnabled &&
+      !nextStepStarted &&
       !isStreaming &&
       runtime.status === 'completed' &&
       followUp?.key === followUpKey

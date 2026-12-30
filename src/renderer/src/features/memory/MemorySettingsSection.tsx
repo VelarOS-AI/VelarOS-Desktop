@@ -80,7 +80,7 @@ export function MemorySettingsSection({ peopleEnabled }: { peopleEnabled: boolea
         description={peopleEnabled ? t('people.memorySettings.description') : undefined}
       >
         <SettingsCard data-tour-id="memory-settings-options">
-          <AppConfigStatus status={memory.configStatus} showSaving={false} />
+          <AppConfigStatus status={memory.configStatus} />
           {rows.map(({ key, title, hint }) => (
             <SettingsRow key={key} title={t(title)} description={t(hint)}>
               <SegmentedControl<MemoryProviderId>

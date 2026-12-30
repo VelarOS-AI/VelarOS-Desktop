@@ -19,6 +19,7 @@ import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import type { ChatConversationPaneProps, ConversationView } from '@velaros-ai/ui/conversation'
 import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
 
+import { ConversationReviewProvider } from '@/components/chat/conversation/ConversationReview'
 import { ChatLandingPane } from '@/components/chat/panes/ChatLandingPane'
 import {
   scheduleChatConversationPanePreload,
@@ -113,31 +114,33 @@ export function ChatConversationSurface({
     )
 
   return ChatConversationPaneComponent ? (
-    <ChatConversationPaneComponent
-      conversation={conversation}
-      conversationRefreshKey={conversationRefreshKey}
-      composer={composer}
-      followLocked={followLocked}
-      preflightUserActionCard={
-        preflightUserActionCard
-          ? projectUserActionCardForConversationUi(preflightUserActionCard)
-          : preflightUserActionCard
-      }
-      scrollRef={scrollRef}
-      scrollNavigatorHidden={scrollNavigatorHidden}
-      streamSlot={<>{streamSlot}</>}
-      variant={variant}
-      onOpenBrowserLink={onOpenBrowserLink}
-      onOpenFileChange={onOpenFileChange}
-      selectedWorkerThreadId={selectedWorkerThreadId}
-      onOpenWorkerThread={onOpenWorkerThread}
-      onOpenProjectPath={onOpenProjectPath}
-      onReviewFileChanges={onReviewFileChanges}
-      onAnswerInteraction={onAnswerInteraction}
-      onContinueGoal={onContinueGoal}
-      onFollowLockedChange={onFollowLockedChange}
-      onResolvePreflightUserActionCard={onResolvePreflightUserActionCard}
-    />
+    <ConversationReviewProvider conversation={conversation}>
+      <ChatConversationPaneComponent
+        conversation={conversation}
+        conversationRefreshKey={conversationRefreshKey}
+        composer={composer}
+        followLocked={followLocked}
+        preflightUserActionCard={
+          preflightUserActionCard
+            ? projectUserActionCardForConversationUi(preflightUserActionCard)
+            : preflightUserActionCard
+        }
+        scrollRef={scrollRef}
+        scrollNavigatorHidden={scrollNavigatorHidden}
+        streamSlot={<>{streamSlot}</>}
+        variant={variant}
+        onOpenBrowserLink={onOpenBrowserLink}
+        onOpenFileChange={onOpenFileChange}
+        selectedWorkerThreadId={selectedWorkerThreadId}
+        onOpenWorkerThread={onOpenWorkerThread}
+        onOpenProjectPath={onOpenProjectPath}
+        onReviewFileChanges={onReviewFileChanges}
+        onAnswerInteraction={onAnswerInteraction}
+        onContinueGoal={onContinueGoal}
+        onFollowLockedChange={onFollowLockedChange}
+        onResolvePreflightUserActionCard={onResolvePreflightUserActionCard}
+      />
+    </ConversationReviewProvider>
   ) : (
     <ChatConversationSkeleton variant={variant} composer={composer as Nullable<ReactElement>} />
   )

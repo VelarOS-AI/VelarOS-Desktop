@@ -59,6 +59,8 @@ import {
   type ChatGenerateSuggestionsResponse,
   type ChatHookSendTaskEvent,
   type ChatHookTaskFailureRequest,
+  type ChatReview,
+  type ChatReviewAnswer,
   type ChatListWorkingNotesRequest,
   type ChatReadWorkingNoteRequest,
   type ChatSendRequest,
@@ -314,6 +316,8 @@ export type IpcRequestContracts = {
     ChatLoadRunChangesPatchRequest,
     Result<ChatLoadRunChangesPatchResponse>
   >
+  [IpcChannel.Chat_GetReview]: IpcRequestContract<{ sessionId: string }, Result<ChatReview[]>>
+  [IpcChannel.Chat_AnswerReview]: IpcRequestContract<ChatReviewAnswer, Result<boolean>>
   [IpcChannel.Chat_ListWorkingNotes]: IpcRequestContract<
     ChatListWorkingNotesRequest,
     Result<ChatWorkingNotesPage>
@@ -589,6 +593,7 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_HookBridgePing]: IpcEventContract<ChatHookBridgePingEvent>
   [IpcChannel.Chat_HookProvideGuidance]: IpcEventContract<ChatHookProvideGuidanceEvent>
   [IpcChannel.Onboarding_GuideCommand]: IpcEventContract<OnboardingGuideCommandEvent>
+  [IpcChannel.Chat_ReviewChanged]: IpcEventContract<{ sessionId: string }>
   [IpcChannel.Chat_WorkingNotesChanged]: IpcEventContract<{ sessionId: string }>
   [IpcChannel.Browser_SiteChanged]: IpcEventContract<DesktopBrowserSiteChangedEvent>
   [IpcChannel.Browser_PageCaptureFreeze]: IpcEventContract<DesktopBrowserPageCaptureFreezeEvent>

@@ -103,6 +103,7 @@ async function fixture() {
   const options = {
     handoff: async () => null,
     dataDir: stateRoot,
+    skillCaptureEnabled: () => false,
     nodeExecutable: process.execPath,
     shells,
     people,

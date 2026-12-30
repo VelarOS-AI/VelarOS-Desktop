@@ -1,3 +1,4 @@
+import { ReasoningLevels } from '@velaros-ai/velaros/model/contracts'
 import type { AuxiliaryModelSettingsCardProps } from '@/components/business/model/AuxiliaryModelSettingsCard'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatProviderModelCatalogs } from '@/hooks/chat/composer/useChatProviderModelCatalogs'
@@ -75,6 +76,20 @@ export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
       },
       value,
       options,
+      depth: {
+        label: t('chat.composerThinkingDepth'),
+        value: current?.reasoningLevel ?? 'auto',
+        options: [
+          { value: 'auto', label: t('settings.assistantDepthAuto') },
+          ...ReasoningLevels.map((value) => ({
+            value,
+            label: t(`chat.composerThinkingDepth_${value}`),
+          })),
+        ],
+        onChange: (reasoningLevel) => {
+          void setAuxiliaryModelConfig({ reasoningLevel })
+        },
+      },
       onSelect: (next) => {
         const chosen = choices.find((item) => item.value === next)
         if (!chosen && next !== 'follow') return
@@ -86,6 +101,7 @@ export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
     },
     skillCapture: {
       label: t('settings.assistantSkillCapture'),
+      description: t('settings.assistantSkillCaptureHint'),
       enabled: !!current?.skillCapture,
       disabled: !isReady,
       onChange: (skillCapture) => {
@@ -94,6 +110,7 @@ export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
     },
     suggestions: {
       label: t('settings.assistantNextSuggestions'),
+      description: t('settings.assistantNextSuggestionsHint'),
       enabled: !!current?.nextSuggestions,
       disabled: !isReady,
       onChange: (nextSuggestions) => {

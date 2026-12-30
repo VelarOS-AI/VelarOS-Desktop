@@ -339,6 +339,7 @@ export class WorkspaceSession {
       if (skills && features)
         modules.push(
           createConversationFeatureCenter({
+            requestTool: (...args) => scheduler.requestTool(...args),
             skills: (id) => contexts.get(id).skills!,
             operations: authorOperations,
             status: (id, target) => {
@@ -873,8 +874,8 @@ export class WorkspaceSession {
           stage: 'investigate',
           when:
             language === 'zh'
-              ? '开发陌生功能或需要权衡实现方案时，先查本项目已有做法，再主动去 GitHub 找同技术栈的开源实现。'
-              : 'For unfamiliar features or design trade-offs, inspect local patterns, then find open-source GitHub examples in the same stack before coding.',
+              ? '本地资料不足或需要比较方案时，可参考 GitHub 上同技术栈的开源实现。'
+              : 'When local examples are insufficient or alternatives matter, consider similar open-source projects on GitHub.',
           use: { module: GitHubCapability.specifier, operation: 'search' },
           guidance:
             language === 'zh'
@@ -886,8 +887,8 @@ export class WorkspaceSession {
           stage: 'investigate',
           when:
             language === 'zh'
-              ? '需要查证开源项目的实现、用例、报错或版本变化时，主动查 GitHub，即使用户没给链接。'
-              : 'Check GitHub for open-source implementations, examples, errors or version changes, even without a link.',
+              ? '需要从 GitHub 查证上游实现、用例、报错或版本变化时。'
+              : 'Verify upstream implementations, examples, errors or version changes on GitHub.',
           use: { module: GitHubCapability.specifier, operation: 'read' },
           guidance:
             language === 'zh'

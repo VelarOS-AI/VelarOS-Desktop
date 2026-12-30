@@ -11,7 +11,7 @@ for (const language of ['zh', 'en'] as const) {
     const diagram = branches.find(({ id }) => id === 'diagram')
     expect(diagram?.when).toContain(language === 'zh' ? '架构图' : 'architecture')
     expect(diagram?.guidance).toContain('mermaid')
-    expect(diagram?.guidance).toContain('flowchart TD')
+    expect(diagram?.guidance).not.toContain('flowchart TD')
     expect(diagram?.stage).toBe('finish')
     expect(diagram?.use).toBeUndefined()
     const chart = branches.find(({ id }) => id === 'chart')

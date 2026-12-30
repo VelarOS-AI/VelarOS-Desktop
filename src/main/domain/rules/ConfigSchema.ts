@@ -1,6 +1,7 @@
 import { ConfigKey, IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 import { z } from 'zod'
 
+import { ReasoningLevels } from '@velaros-ai/velaros/model/contracts'
 import { BrowserSearchEngineIds } from '@velaros-ai/capabilities/browser/contracts'
 
 import { EmptyArgsSchema, LooseRecordSchema, tuple } from '../../adapters/ipc/schemaPrimitives'
@@ -49,6 +50,7 @@ const PersistedOpenRouterRoutingConfigSchema = z.object({
 
 /** 后台辅助任务模型配置。 */
 const PersistedAuxiliaryModelConfigSchema = z.object({
+  reasoningLevel: z.enum(['auto', ...ReasoningLevels]).optional(),
   nextSuggestions: z.boolean().optional(),
   skillCapture: z.boolean().optional(),
   provider: z.string().trim().optional(),

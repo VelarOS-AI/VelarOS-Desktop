@@ -257,6 +257,7 @@ class ConfigNormalizer implements ConfigNormalizerApi {
       enabled: input?.enabled ?? defaults.enabled,
       provider: provider && model ? (provider as ChatProviderId) : '',
       model: provider && model ? model : '',
+      reasoningLevel: input?.reasoningLevel ?? defaults.reasoningLevel,
       nextSuggestions: input?.nextSuggestions ?? defaults.nextSuggestions,
       skillCapture: input?.skillCapture ?? defaults.skillCapture,
     }

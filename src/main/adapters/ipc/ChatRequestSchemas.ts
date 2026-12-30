@@ -91,6 +91,14 @@ export const ChatIpcRequestArgSchemas = {
       error: RequiredStringSchema,
     })
   ),
+  [IpcChannel.Chat_GetReview]: single(SessionRequestSchema),
+  [IpcChannel.Chat_AnswerReview]: single(
+    withSession({
+      inputId: RequiredStringSchema,
+      id: z.uuid(),
+      action: z.enum(['approve', 'cancel', 'undo']),
+    })
+  ),
   [IpcChannel.Chat_ListWorkingNotes]: single(
     withSession({
       after: z.string().max(96).optional(),

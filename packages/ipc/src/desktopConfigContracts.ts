@@ -5,6 +5,7 @@ import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   OpenRouterRoutingConfig,
+  ReasoningLevel,
 } from '@velaros-ai/velaros/model/contracts'
 
 import type { MemoryProviderId } from './desktopMemoryContracts'
@@ -21,6 +22,7 @@ export interface AuxiliaryModelConfig {
   enabled: boolean
   provider: AuxiliaryModelProviderTarget
   model: string
+  reasoningLevel: 'auto' | ReasoningLevel
   /** 允许工作简报生成并显示下一步建议。 */
   nextSuggestions: boolean
   skillCapture: boolean

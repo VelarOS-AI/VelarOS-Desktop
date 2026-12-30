@@ -7,15 +7,17 @@ const pure = { effects: 'none', allowedModes: ['execute', 'observe'], hasInput: 
 export const AgentFeatureCenterCapability = {
   specifier: 'velaros:feature-center',
   namespace: 'featureCenter',
-  revision: '6',
-  methods: ['search', 'request', 'listOperations', 'invokeOperation'],
+  revision: '7',
+  methods: ['search', 'request', 'requestTool', 'listOperations', 'invokeOperation'],
   declarations: `/** Discover installed and downloadable Features. Search here when the current tools cannot complete a task. */
 declare module 'velaros:feature-center' {
   interface Feature { commandDetected?: boolean; upstream?: string; id: string; name: string; description: string; version: string; status: 'ready' | 'enabled' | 'next-run' | 'disabled' | 'available' }
-  /** For tools ready means the guide is available. If commandDetected is false, check prepared paths and report missing tools. Use short task keywords, or omit query to browse. cached means the remote catalog could not be refreshed. */
+  /** For tools ready means the guide is available. If commandDetected is false, check prepared paths and use requestTool for missing commands. Use short task keywords, or omit query to browse. cached means the remote catalog could not be refreshed. */
   export function search(input: { query?: string; limit?: number }): Promise<{ catalog: 'current' | 'cached'; items: Feature[] }>
   /** Request approval or attach an enabled Feature to this session. Continue only on ready. next-run requires a new main task. Respect declined. */
   export function request(input: { id: string; reason: string }): Promise<{ id: string; status: 'ready' | 'next-run' | 'declined'; generation?: string | null }>
+  /** Ask the host for a missing executable. Give its command name and purpose, without shell arguments or a URL. Reuse executable in the next execution. */
+  export function requestTool(input: { command: string; reason: string }): Promise<{ status: 'installed' | 'available' | 'declined' | 'unavailable' | 'failed'; executable?:string }>
   /** After request returns ready, discover this session's pure v2 author operations and their JSON schemas using that receipt. */
   export function listOperations(input: { id: string; generation: string }): Promise<{operations: {module:string; operation:string; summary:string; hasInput:boolean; requiresInput:boolean; inputSchema:object; outputSchema:object}[]}>
   /** Invoke one discovered self-contained browser operation with its exact receipt and JSON input. Node, writes, network and host SDK calls are unavailable through this bridge. */
@@ -71,6 +73,22 @@ declare module 'velaros:feature-center' {
       output: { type: 'object' },
       effects: 'none',
       allowedModes: ['execute', 'observe'],
+      hasInput: true,
+    },
+    requestTool: {
+      summary: 'Request a missing command or interpreter from the host for the main task.',
+      input: {
+        type: 'object',
+        properties: {
+          command: { type: 'string', minLength: 1, maxLength: 96 },
+          reason: text,
+        },
+        required: ['command', 'reason'],
+        additionalProperties: false,
+      },
+      output: { type: 'object' },
+      effects: 'write',
+      allowedModes: ['execute'],
       hasInput: true,
     },
     request: {

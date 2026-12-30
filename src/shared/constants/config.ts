@@ -29,6 +29,7 @@ export const DefaultSystemConfig: SystemConfig = {
     enabled: true,
     provider: '',
     model: '',
+    reasoningLevel: 'auto',
     nextSuggestions: true,
     skillCapture: true,
   },

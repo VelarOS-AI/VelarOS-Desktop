@@ -99,13 +99,27 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
         .digest('hex')
     const stamp = permissionKey(system)
     const authorized = () => permissionKey(this.options.read().system) === stamp
-    const maintenance = (target: ResolvedAgentModelRuntime, purpose?: 'decision') =>
-      this.pool.bind(
-        target,
+    const depth = assistant.reasoningLevel === 'auto' ? undefined : assistant.reasoningLevel
+    const reserve = { low: 1024, medium: 3072, high: 6144, xhigh: 12288, max: 20480 }
+    const maintenance = (target: ResolvedAgentModelRuntime, purpose?: 'decision') => {
+      const helper = depth
+        ? {
+            ...target,
+            modelRequestOptions: {
+              ...target.modelRequestOptions,
+              auxiliaryReasoningLevel: depth,
+            },
+          }
+        : target
+      return this.pool.bind(
+        helper,
         request.sessionId,
-        new ConversationContextCapacity(target.contextWindow),
+        Object.assign(new ConversationContextCapacity(target.contextWindow), {
+          reasoningReserveTokens: depth ? reserve[depth] : 0,
+        }),
         purpose ?? 'auxiliary'
       )
+    }
     // 本次提交复用已解析的配置，取消或解析失败不留缓存。驱动与容量仍按每次用途创建。
     let auxiliaryRuntime: ResolvedAgentModelRuntime | undefined
     const assistantModel = !assistant.enabled
@@ -135,7 +149,7 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
         }
     return {
       allowBrief: authorized,
-      allowToolSetup: () => assistant.enabled && authorized(),
+      allowToolSetup: authorized,
       allowNextSuggestions: () =>
         assistant.enabled &&
         this.options.read().system.auxiliaryModel.nextSuggestions &&
@@ -152,7 +166,11 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
         !!assistantModel &&
         (!assistant.provider || assistant.provider === resolved.providerId) &&
         authorized(),
-      routeKey: createHash('sha256').update(key).update(stamp).digest('hex'),
+      routeKey: createHash('sha256')
+        .update(key)
+        .update(stamp)
+        .update(depth ?? 'auto')
+        .digest('hex'),
       assistantModel,
       model: this.pool.bind(resolved, request.sessionId, capacity, 'work'),
       provider: resolved.providerId,

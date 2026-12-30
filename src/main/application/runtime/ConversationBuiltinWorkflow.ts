@@ -55,8 +55,8 @@ export function createConversationBuiltinWorkflow(): WorkflowProvider {
           : 'The user must pick between options, or only they hold missing information',
         use: { module: 'velaros:interaction', operation: 'ask' },
         guidance: zh
-          ? '把选项写成可点的条目；不要在正文里反问再等回复。'
-          : 'Offer the choices as selectable items instead of asking in prose and waiting.',
+          ? '用 ask 收集回答。有明确选项时可列出供用户选择。'
+          : 'Use ask to collect the answer. Include selectable choices when useful.',
       },
       {
         id: 'desktop.interaction/confirm',
@@ -77,8 +77,8 @@ export function createConversationBuiltinWorkflow(): WorkflowProvider {
           : 'The user should see an existing image, such as a screenshot or a finished image file',
         use: { module: 'velaros:conversation', operation: 'showImage' },
         guidance: zh
-          ? '传绝对路径；图片会直接显示在对话里，不要再用文字复述内容。'
-          : 'Pass absolute paths; the image renders in the chat, so do not describe it again.',
+          ? '传绝对路径，图片会直接显示在对话里。'
+          : 'Pass absolute paths to display images in the chat.',
       },
       {
         id: 'desktop.images/view',
@@ -99,8 +99,8 @@ export function createConversationBuiltinWorkflow(): WorkflowProvider {
           : 'A long-running process whose output must be read over time',
         use: { module: 'velaros:console', operation: 'start' },
         guidance: zh
-          ? '一次性命令直接用子进程或自己的会话脚本执行，不要占一个终端。'
-          : 'Run one-off commands directly with a subprocess or your own session script, not in a console.',
+          ? '长期进程可通过终端持续查看输出，一次性命令通常直接执行即可。'
+          : 'A console supports ongoing output. One-off commands can usually run directly.',
       },
       {
         id: 'desktop.project/commit',
@@ -165,8 +165,8 @@ export function createConversationBuiltinWorkflow(): WorkflowProvider {
           : 'The same helper keeps getting rewritten, or a published program could be reused',
         use: { module: 'velaros:system', member: 'programs', operation: 'list' },
         guidance: zh
-          ? '先 list 再 describe，能复用就不要重写。'
-          : 'List and describe before rewriting a program that already exists.',
+          ? '可用 list 查找已有程序，describe 查看用法。'
+          : 'Use list to find programs and describe for usage.',
       },
       {
         id: 'desktop.markitdown/toMarkdown',

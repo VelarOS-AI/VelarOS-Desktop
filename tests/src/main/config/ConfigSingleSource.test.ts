@@ -40,6 +40,7 @@ void describe('统一辅助模型', () => {
       enabled: true,
       provider: '',
       model: '',
+      reasoningLevel: 'auto',
       nextSuggestions: true,
       skillCapture: true,
     })
@@ -49,6 +50,7 @@ void describe('统一辅助模型', () => {
     const auxiliaryModel = {
       provider: 'openai',
       model: 'context-small',
+      reasoningLevel: 'high' as const,
       enabled: false,
       nextSuggestions: true,
       skillCapture: true,

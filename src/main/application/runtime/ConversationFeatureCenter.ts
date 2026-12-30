@@ -1,3 +1,4 @@
+import type { TaskScheduler } from '@velaros-ai/host-runtime/TaskScheduler'
 import type { AppLocale } from '@velaros/ipc/protocol'
 import { createCapabilityModule, type WorkflowProvider } from '@velaros-ai/velaros'
 import type { OperationContext } from '@velaros-ai/velaros/kernel'
@@ -26,12 +27,13 @@ export const featureCenterWorkflow: WorkflowProvider = ({ language }) => [
     use: { module: AgentFeatureCenterCapability.specifier, operation: 'search' },
     guidance:
       language === 'zh'
-        ? '按任务搜索插件。优先使用本机或辅助模型准备的工具，缺失时说明缺口，不自行安装。仅登记新工具。停用的插件用 request 申请启用。尊重拒绝。'
-        : 'Search by task. Use local or prepared tools. Report missing tools without installing them yourself. Register only new tools. Request disabled Features. Respect declines.',
+        ? '按任务搜索插件。用 request 申请启用插件，尊重拒绝。'
+        : 'Search by task. Request disabled Features and respect declines.',
   },
 ]
 
 export function createConversationFeatureCenter(options: {
+  requestTool: TaskScheduler['requestTool']
   features: FeatureService
   locale: AppLocale
   sessionId: string
@@ -77,6 +79,21 @@ export function createConversationFeatureCenter(options: {
           AbortSignal.any([call.signal, options.signal]),
           (feature) => options.status(call.invocation.sessionId, feature)
         )
+      },
+      requestTool: async (input: { command: string; reason: string }, call: OperationContext) => {
+        options.assertCurrent()
+        if (call.invocation.sessionId !== options.sessionId)
+          throw new AppError('PERMISSION', 'Tool setup requires the main session')
+        const signal = AbortSignal.any([call.signal, options.signal])
+        const result = await options.requestTool(
+          input.command,
+          input.reason,
+          signal,
+          call.recordEffect
+        )
+        signal.throwIfAborted()
+        options.assertCurrent()
+        return result
       },
       request: async (input: { id: string; reason: string }, call: OperationContext) => {
         options.assertCurrent()

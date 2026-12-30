@@ -66,21 +66,24 @@ export function composeDesktopInstructionManifest(
       id: 'desktop.execution.card-title',
       audience,
       enabledReason: 'Desktop renders the first code comment as the execution card title',
-      text: `执行代码首行用${language}注释说明用途，30 字内（Shell 和 Python 用 #，Node 用 //）。`,
+      text: '代码首行注释可作为执行卡片标题。',
     }),
     block({
       id: 'desktop.tool-setup',
       audience,
       enabled: audience !== 'auxiliary',
       enabledReason: 'Environment is managed by the task scheduler',
-      text: '专注当前任务，优先使用调度器准备的工具和路径；不要自行下载安装工具。缺少工具时说明缺口或用已有替代方案。',
+      text:
+        audience === 'main'
+          ? '优先复用已有工具。缺少命令或解释器时，可通过 velaros:feature-center 的 requestTool({command, reason}) 申请准备环境。由宿主下载安装，尊重拒绝。'
+          : '复用已有工具和准备好的路径，缺少时告知主任务。',
     }),
     block({
       id: 'desktop.worker.task-title',
       audience,
       enabled: audience === 'main',
       enabledReason: 'Desktop labels each child task card and tab with its dispatch title',
-      text: `调用 velaros:agents 的 start 或 resume 时必须传 title，用${language}简短概括本次子任务的动作和对象。完整要求写入 task 或 input。`,
+      text: `调用 velaros:agents 的 start 或 resume 时，建议用${language}填写简短的 title，方便用户识别子任务。完整要求写入 task 或 input。`,
     }),
     block({
       id: 'desktop.mode.goal',

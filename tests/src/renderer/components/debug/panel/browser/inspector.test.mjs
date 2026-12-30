@@ -112,6 +112,16 @@ test('debug inspector follows evidence to a single lazy turn and keeps log filte
       await fit()
       assert.equal(await page.evaluate(() => window.inspector.requests.length), 0)
       await text('更多统计').click()
+      for (const label of [
+        '执行失败',
+        '独立执行数',
+        '执行成功率',
+        '证据缺口',
+        'script-failure-detail',
+        'missing record',
+      ]) {
+        assert.equal(await panel.getByText(label, { exact: false }).count(), 0)
+      }
       await panel
         .locator('summary')
         .filter({ hasText: '辅助模型 · 当前任务' })
@@ -121,6 +131,7 @@ test('debug inspector follows evidence to a single lazy turn and keeps log filte
       ])
       await text('更多统计').click()
       await button('运行对比').click()
+      assert.equal(await text('执行失败').count(), 0)
       await page.getByRole('checkbox').check()
       assert.equal(await panel.locator('article').count(), 1)
       await page.getByRole('searchbox').fill('claude')

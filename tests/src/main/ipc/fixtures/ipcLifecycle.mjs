@@ -1305,6 +1305,7 @@ if (process.argv[2] === 'chat-notes') {
   const broadcasts = []
   typedIpc.renderer.broadcast = (...args) => broadcasts.push(args)
   const chat = new ChatIpc({
+    subscribeReviewChanged: () => () => {},
     subscribeWorkingNotesChanged: listener => {
       listeners.add(listener)
       return () => listeners.delete(listener)

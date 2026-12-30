@@ -56,7 +56,17 @@ export function useChatPageComposerSurface(
 ): UseChatPageComposerSurfaceReturn {
   const wiring = useChatPageComposerDraftQueueSubmission(params)
 
+  const { draft } = wiring.composerDraft
   const suggestions = useChatSuggestions({
+    nextStepStarted: Boolean(
+      draft.input ||
+        draft.files.length ||
+        draft.virtualPasteReferences.length ||
+        draft.browserElementSelections.length ||
+        wiring.queuedDrafts.length ||
+        params.queuedMessages.length ||
+        wiring.isPreflightPending
+    ),
     currentSession: params.currentSession,
     locale: params.locale,
     messages: params.messages,

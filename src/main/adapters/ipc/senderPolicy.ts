@@ -20,6 +20,8 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.Browser_NavigatePage,
   IpcChannel.Browser_EnterSite,
   IpcChannel.Browser_PageCaptureFrozen,
+  IpcChannel.Chat_GetReview,
+  IpcChannel.Chat_AnswerReview,
   IpcChannel.Chat_ListWorkingNotes,
   IpcChannel.Chat_ReadWorkingNote,
   IpcChannel.Chat_GetGoalLifecycle,

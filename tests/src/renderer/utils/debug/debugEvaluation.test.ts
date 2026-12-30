@@ -161,11 +161,18 @@ void test('percentiles and review signals retain their request and execution ide
 
 void test('combined model and issue filters intersect, preserve order, and leave input unchanged', () => {
   const first = buildDebugEvaluation(
-    page([turn(1, { model: 'OpenAI/GPT-5', gaps: ['gap'] })]),
+    page([turn(1, { model: 'OpenAI/GPT-5', response: 'rejected' })]),
     'run'
   )
   const second = buildDebugEvaluation(
-    page([turn(2, { runId: 'two', model: 'openai/gpt-4' })]),
+    page([
+      turn(2, {
+        runId: 'two',
+        model: 'openai/gpt-4',
+        gaps: ['gap'],
+        executions: [execution('job', 'failed')],
+      }),
+    ]),
     'two'
   )
   const third = buildDebugEvaluation(

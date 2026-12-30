@@ -1,0 +1,92 @@
+.root {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-block: 8px;
+  width: 100%;
+  max-width: 860px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.statement {
+  color: var(--foreground-secondary);
+}
+.memory,
+.skill {
+  border-radius: 12px;
+  padding: 6px 10px;
+}
+.memory {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px;
+  background: var(--background-muted);
+}
+.memory [role="alert"] {
+  grid-column: 1 / -1;
+}
+.skill {
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+}
+.root summary,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.root summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.root summary::-webkit-details-marker {
+  display: none;
+}
+.root summary svg:first-child {
+  color: var(--primary);
+}
+.root summary svg,
+.root summary strong {
+  flex-shrink: 0;
+}
+.root summary span {
+  flex: 1;
+  color: var(--foreground-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.root details[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+.root details[open] summary span {
+  visibility: hidden;
+}
+.statement,
+.skill pre {
+  padding: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.statement p {
+  color: var(--foreground);
+  margin: 4px 0;
+}
+.skill pre {
+  font: inherit;
+  max-height: 320px;
+  overflow: auto;
+  background: var(--background-muted);
+  border-radius: 8px;
+}
+.actions {
+  justify-content: flex-end;
+  margin-block-start: 6px;
+}
+.root [role="alert"] {
+  color: var(--destructive);
+  margin-inline-end: auto;
+}

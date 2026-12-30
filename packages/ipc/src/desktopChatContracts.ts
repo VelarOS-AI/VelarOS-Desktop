@@ -101,6 +101,21 @@ export interface ChatHookSendTaskEvent {
   activate?: LooseOptional<boolean>
 }
 
+/** 后台复盘只向当前会话的视图提供技能草稿与已保存的记忆，不进入消息历史。 */
+export type ChatReviewItem =
+  | { kind: 'skill'; detail: string; saved: boolean }
+  | { kind: 'memory'; scope: 'user' | 'person' | 'project'; statement: string }
+export interface ChatReview {
+  inputId: string
+  items: Array<ChatReviewItem & { id: string }>
+}
+export interface ChatReviewAnswer {
+  sessionId: string
+  inputId: string
+  id: string
+  action: 'approve' | 'cancel' | 'undo'
+}
+
 /** 当前 Platform 笔记目录请求。 */
 export interface ChatListWorkingNotesRequest {
   sessionId: string

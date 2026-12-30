@@ -128,6 +128,7 @@ void test('one auxiliary model is normalized for every background task', () => {
   assert.deepEqual(normalized.system.auxiliaryModel, {
     provider: 'openai',
     model: 'small',
+    reasoningLevel: 'auto',
     enabled: true,
     nextSuggestions: true,
     skillCapture: true,

@@ -12,8 +12,8 @@ export const conversationVisualizationWorkflow: WorkflowProvider = ({ audience, 
         ? '用户要画架构图、模块关系图、流程图、时序图或状态图，包括在讲解中配图。'
         : 'Draw architecture, component, flow, sequence or state diagrams, including in explanations.',
       guidance: zh
-        ? '直接在答复中写 mermaid 代码围栏（架构图用 flowchart TD），聊天会渲染。无需加载技能或生成图片；除非用户指定，不用字符画或 text 围栏。'
-        : 'Use a mermaid fence in the reply (flowchart TD for architecture). Chat renders it directly. No skill load or image tool. Avoid ASCII art and text fences unless requested.',
+        ? '答复中的 mermaid 代码围栏可直接渲染，无需额外工具。'
+        : 'Chat renders mermaid fences in the reply directly, without extra tools.',
     },
     {
       id: 'chart',

@@ -238,6 +238,14 @@ const CsvColumns = [
   'repairTokens',
 ] as const
 
+/** 评测界面只展示模型回复与交付问题，原始诊断保留在导出报告内。 */
+export function visibleEvaluationIssues(report: DebugEvaluationReport) {
+  return report.findings.filter(
+    (entry) =>
+      entry.kind === 'truncated' || entry.kind === 'response' || entry.kind === 'completion'
+  )
+}
+
 /** 以模型名称和问题证据筛选已生成的运行报告；返回新数组且不修改报告。 */
 export function filterDebugEvaluationReports(
   reports: readonly DebugEvaluationReport[],
@@ -247,7 +255,7 @@ export function filterDebugEvaluationReports(
   return reports.filter(
     (report) =>
       (!model || report.models.some((name) => name.toLocaleLowerCase().includes(model))) &&
-      (!filter.onlyIssues || !isEmpty(report.findings))
+      (!filter.onlyIssues || !isEmpty(visibleEvaluationIssues(report)))
   )
 }
 

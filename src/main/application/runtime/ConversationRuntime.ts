@@ -1,6 +1,6 @@
 import { reviewMetrics } from '@velaros-ai/host-runtime/TaskScheduler'
 import { recordSkillActions } from '@velaros-ai/host-runtime/SkillCapture'
-import { decideApproval } from './ConversationApproval'
+import { ConversationReviews } from './ConversationReviews'
 import { prepareSkillCapture } from '../services/SkillCapture'
 import { randomUUID } from 'node:crypto'
 import { isAbsolute, join, relative, sep } from 'node:path'
@@ -151,7 +151,6 @@ interface ConversationStreamSink {
 
 /** Desktop 为当前 Platform 主聊天提供的依赖。 */
 interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
-  confirmSkill?: (detail: string, language: 'zh' | 'en', signal: AbortSignal) => Promise<boolean>
   featureAccess?: Pick<BuiltinFeatureAccess, 'signal'>
   scripts?: ConversationWorkspaceOptions['scripts']
   computer?: ComputerControl
@@ -184,6 +183,7 @@ interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
   environment?(): Readonly<Record<string, string>>
   /** 固定记忆设置，并为主执行和已指定成员的子任务绑定范围。 */
   memoryForRun?(): MemoryResolver | undefined
+  skillCaptureEnabled: () => boolean
   /** 只对已登记团队会话提供组织规则及端口。 */
   /** 主任务使用的会话内置浏览器。 */
   browser?(request: ChatSendRequest): ConversationBrowser | undefined
@@ -203,6 +203,7 @@ interface ConversationRuntimeOptions extends WorkspaceSessionOptions {
 
 /** Desktop 主聊天的 Platform 控制面。 */
 export interface ConversationRuntimeApi {
+  readonly reviews: Pick<ConversationReviews, 'read' | 'answer' | 'subscribe'>
   /** 取得指定产品会话的执行端口。 */
   resolve(sessionId: string): SessionExecutionPort
   /** 只读查询持久人员绑定，不创建会话目录或打开执行句柄。 */
@@ -249,6 +250,7 @@ export interface ConversationRuntimeApi {
 
 /** 将 Desktop 会话控制面接到 Platform；持久上下文和实际执行全部归 Runtime。 */
 export class ConversationRuntime implements ConversationRuntimeApi {
+  public readonly reviews: ConversationReviews
   private readonly debugRequests = new DebugModelRequests()
   private readonly consolidation = createMemoryConsolidation()
   private readonly workspace: WorkspaceSession
@@ -275,6 +277,71 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   public constructor(private readonly options: ConversationRuntimeOptions) {
     this.workspace = new WorkspaceSession(options)
     this.storage = new ConversationSessionStore(options.dataDir)
+    this.reviews = new ConversationReviews(async (sessionId) => {
+      if (this.closing || this.cancelling || this.lifecycle.deleting(sessionId)) return
+      const authorization = this.authorize()
+      const assertCurrent = () => {
+        authorization.assertCurrent()
+        if (this.closing || this.cancelling || this.lifecycle.deleting(sessionId))
+          throw new AppError('CANCELLED', 'Conversation closed')
+      }
+      const state = await this.storage.read(sessionId, authorization.account, assertCurrent)
+      if (!state) return
+      return {
+        directory: this.storage.path(sessionId),
+        contexts: new Set(state.contexts.map((entry) => entry.id)),
+        assertCurrent,
+        skillRoot: this.options.features?.skillRoot,
+        allowSkill: options.skillCaptureEnabled,
+        memory: async (scope, contextId) => {
+          const memoryActivation = options.featureAccess?.signal('memory')
+          const bind = !memoryActivation?.aborted && options.memoryForRun?.()
+          if (!bind) return
+          const context = state.contexts.find((entry) => entry.id === contextId)
+          if (!context || (scope === 'person') !== !!context.personId) return
+          if (scope === 'project') {
+            const roots = options.projectRoots?.(sessionId)
+            if (roots?.length !== 1) return
+            const path = await this.storage.resolveWorkspace(roots[0])
+            if (path) return this.projectMemory(path, memoryActivation)
+            return
+          }
+          if (
+            context.personId &&
+            (options.featureAccess?.signal('people')?.aborted ||
+              !(await options.people.get(context.personId)))
+          )
+            return
+          return (await bind(context.personId))?.automatic
+        },
+        settleSkill: async (card, result) => {
+          const analytics = options.analytics
+          analytics?.recordRuntime(
+            ConversationAnalytics.background({
+              counter: result === 'saved' ? 'task.captureSaved' : 'task.captureDeclined',
+            })
+          )
+          await this.taskHistory.settleSkill(
+            this.storage.contextPath(sessionId, card.contextId),
+            sessionId,
+            card.taskId,
+            card.requestId,
+            result
+          )
+        },
+      }
+    })
+  }
+
+  private projectMemory(path: string, activation?: AbortSignal) {
+    return activeMemoryScope(
+      createMemoryStore({
+        root: join(velarosSharedResources.dataRoot(), 'memory', 'projects'),
+      }).scope('project:' + path),
+      activation,
+      this.options.analytics,
+      'project'
+    )
   }
 
   public resolve(sessionId: string): SessionExecutionPort {
@@ -647,6 +714,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       await this.lifecycle.drain(sessionId)
       authorization.assertCurrent()
       await this.taskHistory.invalidate(this.storage.path(sessionId))
+      await this.reviews.drain(sessionId)
       await this.storage.delete(sessionId)
       this.debugRequests.clear(sessionId)
       this.options.computer?.forgetSession(sessionId)
@@ -662,8 +730,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       this.cancelling = undefined
     })
     cancellation.resolve(
-      Promise.allSettled([this.lifecycle.cancelAll(), this.taskHistory.invalidate()]).then(
-        () => undefined
+      Promise.allSettled([this.lifecycle.cancelAll(), this.taskHistory.invalidate()]).then(() =>
+        this.reviews.drain()
       )
     )
     return this.cancelling
@@ -1034,7 +1102,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     let submittedRef: string | undefined
     let additionalInput = false
     const generation = this.options.analytics?.generation()
-    const reflection: NonNullable<Parameters<typeof this.taskHistory.begin>[0]['reflection']> = {}
+    const reflection: NonNullable<Parameters<typeof this.taskHistory.begin>[0]['reflection']> = {
+      independent: true,
+    }
     const recordReview = (event: Parameters<ConversationAnalytics['environment']>[0]) => {
       if (isPresent(generation) && this.options.analytics?.generation() === generation)
         this.options.analytics.recordRuntime(ConversationAnalytics.background(event))
@@ -1227,14 +1297,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       )
       const projectMemory =
         memoryProject && !memoryActivation?.aborted
-          ? activeMemoryScope(
-              createMemoryStore({
-                root: join(velarosSharedResources.dataRoot(), 'memory', 'projects'),
-              }).scope(`project:${memoryProject}`),
-              memoryActivation,
-              this.options.analytics,
-              'project'
-            )
+          ? this.projectMemory(memoryProject, memoryActivation)
           : undefined
       // 成员只能积累自己的协作约定，不自动写入共享项目。无明确归属时不启动助手。
       const target =
@@ -1528,21 +1591,33 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         !signal.aborted
       ) {
         const language = request.locale === 'zh-CN' ? 'zh' : 'en'
-        reflection.skill = prepareSkillCapture({
+        const inputId = request.message.messageId ?? submittedRef
+        const proposal = prepareSkillCapture({
           record: recordReview,
           root,
           allowed,
           language,
           actions: [...actions.values()],
-          approve: async (message, lifetime) =>
-            (
-              await decideApproval(
-                configuration.confirmationMode,
-                lifetime,
-                async () => this.options.confirmSkill?.(message, language, lifetime) ?? false
-              )
-            ).approved,
         })
+        if (proposal)
+          reflection.skill = {
+            evidence: proposal.evidence,
+            apply: async (value, lifetime, receipt) => {
+              const skill = await proposal.propose(value, lifetime)
+              if (!skill || !allowed()) return 'skipped'
+              return (await this.reviews.propose(
+                request.sessionId,
+                inputId,
+                selected.context.id,
+                language,
+                skill.draft,
+                receipt,
+                lifetime
+              ))
+                ? 'pending'
+                : 'skipped'
+            },
+          }
       }
       const allow = configuration.allowAutomaticMemory
       const messageId = request.message.messageId
@@ -1563,7 +1638,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           admission,
           submittedRef,
           session,
-          memory: target,
+          memory: this.reviews.observeMemory(
+            request.sessionId,
+            messageId,
+            selected.context.id,
+            target
+          ),
           input: { id: messageId, text: input.text },
           reflection,
           promptLanguage: request.locale === 'zh-CN' ? 'zh' : 'en',
@@ -2080,10 +2160,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private async cancel(sessionId: string): ReturnType<SessionExecutionPort['cancel']> {
     this.consolidation.invalidate(sessionId)
     const run = this.lifecycle.current(sessionId)
-    if (!run) {
-      await this.taskHistory.invalidate(this.storage.path(sessionId))
-      return { aborted: false }
-    }
+    // 迟到的停止操作仅作用于前台，不撤销已完成回合的复盘和审批卡。
+    if (!run) return { aborted: false }
     run.controller.abort()
     run.handle?.session.cancel()
     // 取消等待资源结算；执行失败由聊天终态及原 completed 回执交付。

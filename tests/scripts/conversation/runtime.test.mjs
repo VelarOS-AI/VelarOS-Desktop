@@ -287,8 +287,7 @@ test('Person 可视化说明首选在最终答复直接展示 Mermaid', { timeou
     t,
     async function* (input, _signal, call) {
       if (call === 1) {
-        // 以当前可视化 Skill 的措辞为准；提示词改版后这里跟着改。
-        assert.doesNotMatch(input.instructions, /根据用户要求和讲解内容选择合适的呈现方式/u)
+        assert.doesNotMatch(input.instructions, /单图最多 8 组数据/u)
         yield {
           type: 'text',
           text: execute(
@@ -297,9 +296,10 @@ test('Person 可视化说明首选在最终答复直接展示 Mermaid', { timeou
         import assert from 'node:assert/strict';
         import {load} from 'velaros:features';
         const loaded = await load({id:'visualization'});
-        assert.match(loaded.instructions,/聊天会用内置 Mermaid 渲染器直接展示/);
-        assert.match(loaded.instructions,/需要自定义 Canvas 或复杂交互时，再调用/);
-        assert.match(loaded.instructions,/只有收到生成或渲染错误时才修正/);
+        assert.match(loaded.instructions,/mermaid.*直接渲染/);
+        assert.match(loaded.instructions,/自定义 Canvas.*velaros:widget/);
+        assert.match(loaded.instructions,/单图最多 8 组数据/);
+        assert.doesNotMatch(loaded.instructions,/只有收到生成或渲染错误时才修正/);
         console.log('VISUALIZATION-INSTRUCTIONS-LOADED');
       `
           ),
@@ -1175,12 +1175,13 @@ async function fixture(t, generate, overrides = {}) {
       port: () => ({ isActive: () => false, getContext: () => null }),
       environment: () => ({}),
     }),
+    skillCaptureEnabled: () => overrides.fixtureSkillCapture?.() ?? false,
     configure: async () => {
       configurations++
       return {
         model,
         assistantModel: overrides.fixtureAssistant,
-        allowToolSetup: () => !!overrides.fixtureAssistant,
+        allowToolSetup: () => overrides.fixtureToolSetup ?? !!overrides.fixtureAssistant,
         allowAutomaticMemory: overrides.fixtureAutomaticMemory,
         allowNextSuggestions: overrides.fixtureNextSuggestions,
         allowSkillCapture: overrides.fixtureSkillCapture,
@@ -6419,6 +6420,42 @@ test('environment preparation checks approval, validates plans and reuses verifi
   assert.deepEqual(events, ['unavailable', 'declined', 'installed', 'available'])
 })
 
+test('main session requests a local command without invoking an auxiliary model', async (t) => {
+  let calls = 0
+  const f = await fixture(
+    t,
+    async function* (input) {
+      if (calls++ === 0) {
+        yield {
+          type: 'text',
+          text: execute(
+            input,
+            `
+        import {requestTool} from 'velaros:feature-center'
+        const result = await requestTool({command:'node',reason:'Check Node version'})
+        console.log('setup-result-'+result.status)
+      `
+          ),
+        }
+      } else {
+        assert.match(JSON.stringify(input), /setup-result-available/u)
+        yield { type: 'text', text: done(input, 'ok') }
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      fixtureBuiltinIds: ['project', 'tool-setup'],
+      fixtureAssistant: false,
+      fixtureToolSetup: true,
+    }
+  )
+  const run = f.runtime.resolve('session').submit(request(f.workspace, 'Check Node version'))
+  await run.accepted
+  await run.completed
+  assert.equal(calls, 2)
+  assert.match(JSON.stringify(f.frames.at(-1)), /setup-result-available/u)
+})
+
 for (const route of ['answer', 'disabled', 'delegate', 'dependent'])
   test('task scheduler routes Desktop ' + route, async (t) => {
     const direct = route === 'answer'
@@ -6494,12 +6531,10 @@ const reviewReply = (data) =>
     ...data,
   })
 
-for (const mode of ['approve', 'deny', 'disable', 'never-ask', 'off', 'cancel']) {
+for (const mode of ['approve', 'deny', 'disable', 'never-ask', 'off', 'cancel', 'follow-up']) {
   test('skill capture uses session approval in a background review: ' + mode, {
     timeout: 30000,
   }, async (t) => {
-    const approval = Promise.withResolvers()
-    const decision = Promise.withResolvers()
     const reviewed = Promise.withResolvers()
     let enabled = mode !== 'off',
       reviews = 0
@@ -6518,10 +6553,6 @@ for (const mode of ['approve', 'deny', 'disable', 'never-ask', 'off', 'cancel'])
       {
         fixtureConfirmationMode: mode === 'never-ask' ? 'never-ask' : 'standard-open',
         fixtureSkillCapture: () => enabled,
-        confirmSkill: async (detail, _, signal) => {
-          approval.resolve({ detail, signal })
-          return decision.promise
-        },
         fixtureAssistant: async () => ({
           id: 'capture',
           nativeTools: true,
@@ -6553,27 +6584,71 @@ for (const mode of ['approve', 'deny', 'disable', 'never-ask', 'off', 'cancel'])
       }
     )
     const port = f.runtime.resolve('session')
-    const run = port.submit(request(f.workspace, 'verify release'))
+    const input = request(f.workspace, 'verify release')
+    input.message.messageId = 'release-turn'
+    const run = port.submit(input)
     await run.accepted
     const file = join(f.options.features.skillRoot, 'skills/check-release/SKILL.md')
     await run.completed
     assert.equal((await port.status()).running, false)
     await reviewed.promise
-    if (!['never-ask', 'off'].includes(mode)) {
-      const pending = await approval.promise
-      assert.match(pending.detail, /Verify checksums/)
-      await assert.rejects(readFile(file), { code: 'ENOENT' })
-      if (mode === 'disable') enabled = false
-      if (mode === 'cancel') {
-        await port.cancel()
-        assert(pending.signal.aborted)
+    if (mode !== 'off') {
+      let runtime = f.runtime
+      const pending = async () =>
+        (await runtime.reviews.read('session'))
+          .find((row) => row.inputId === 'release-turn')
+          ?.items.find((item) => item.kind === 'skill' && !item.saved)
+      await until(async () => !!(await pending()))
+      const { id, detail } = await pending()
+      if (['approve', 'deny', 'disable'].includes(mode)) {
+        await runtime.close()
+        runtime = createConversationRuntime(f.options)
+        t.after(() => runtime.close())
+        assert.equal((await pending()).id, id)
+        assert.equal((await pending()).detail, detail)
       }
-      decision.resolve(mode !== 'deny')
+      assert.match(detail, /Verify checksums/)
+      await assert.rejects(readFile(file), { code: 'ENOENT' })
+      const answer = {
+        sessionId: 'session',
+        inputId: 'release-turn',
+        id,
+        action: mode === 'deny' || mode === 'cancel' ? 'cancel' : 'approve',
+      }
+      assert.equal(await runtime.reviews.answer({ ...answer, inputId: 'other' }), false)
+      if (mode === 'disable') enabled = false
+      if (mode === 'follow-up') {
+        const follow = request(f.workspace, 'next request')
+        follow.message.messageId = 'next-turn'
+        const next = port.submit(follow)
+        await next.accepted
+        await next.completed
+        assert.equal((await pending())?.id, id)
+      }
+      if (mode === 'cancel') {
+        assert.equal((await port.cancel()).aborted, false)
+        assert.equal((await pending())?.id, id)
+      }
+      const success = mode !== 'disable'
+      const results = await Promise.all([
+        runtime.reviews.answer(answer),
+        runtime.reviews.answer(answer),
+      ])
+      assert.deepEqual(results, [success, false])
+      if (success) assert.equal(await pending(), undefined)
+      if (mode === 'deny' || mode === 'approve') {
+        await runtime.close()
+        runtime = createConversationRuntime(f.options)
+        const restored = await runtime.reviews.read('session')
+        if (mode === 'deny') assert.deepEqual(restored, [])
+        else assert.equal(restored[0].items[0].saved, true)
+        assert.equal(await runtime.reviews.answer(answer), false)
+      }
     }
     assert.equal(reviews, mode === 'off' ? 0 : 1)
     const files = async () =>
       (await f.options.features.settingsCatalog()).filter((d) => d.fileSkill)
-    if (mode === 'approve' || mode === 'never-ask') {
+    if (mode === 'approve' || mode === 'never-ask' || mode === 'follow-up') {
       await until(async () =>
         (await readFile(file, 'utf8').catch(() => '')).includes('Verify checksums')
       )
@@ -6775,6 +6850,7 @@ test('scheduled task trial exposes live and archived turns through the main runt
 
 test('automatic local preferences work with an explicitly selected model and stay with the active identity', async (t) => {
   const reviews = []
+  const background = Promise.withResolvers()
   const f = await fixture(
     t,
     async function* (input) {
@@ -6790,8 +6866,10 @@ test('automatic local preferences work with an explicitly selected model and sta
           if (
             input.materials.some((item) => item.origin === 'work-brief') &&
             JSON.parse(input.compiledPrompt).memory
-          )
+          ) {
             reviews.push(input)
+            if (reviews.length === 1) await background.promise
+          }
           yield {
             type: 'text',
             text: input.materials.some((item) => item.origin === 'work-brief')
@@ -6815,7 +6893,7 @@ test('automatic local preferences work with an explicitly selected model and sta
     people: f.options.people,
     http: { requestJson: async () => assert.fail('unexpected HTTP') },
   })
-  const run = async (sessionId, personId, text) => {
+  const run = async (sessionId, personId, text, messageId = sessionId) => {
     const result = f.runtime.resolve(sessionId).submit({
       ...request(f.workspace, text),
       sessionId,
@@ -6823,7 +6901,7 @@ test('automatic local preferences work with an explicitly selected model and sta
       provider: 'openai',
       model: 'integration-model',
       requireExactModel: true,
-      message: { ...message(text), messageId: sessionId },
+      message: { ...message(text), messageId },
     })
     await result.accepted
     await result.completed
@@ -6833,6 +6911,12 @@ test('automatic local preferences work with an explicitly selected model and sta
     ['person', ConversationFixturePerson.id, '我平时写周报习惯先列进展'],
   ]) {
     await run('learn-' + kind, personId, text)
+    if (kind === 'user') {
+      await until(() => reviews.length === 1)
+      assert.deepEqual(await f.runtime.reviews.read('learn-user'), [])
+      await run('learn-user', personId, '继续上个任务', 'next-turn')
+      background.resolve()
+    }
     await until(async () => (await memory.listEntries({ personId })).records[0]?.content === text)
     await run('recall-' + kind, personId, '写一份周报')
     const view = JSON.parse(f.frames.at(-1).materials.find((m) => m.origin === 'runtime-view').text)
@@ -6840,6 +6924,21 @@ test('automatic local preferences work with an explicitly selected model and sta
       view.partitions.runtime.recalledMemory.map((m) => [m.id, m.text]),
       [[kind + ':auto-rule-weekly-report', text]]
     )
+    const sessionId = 'learn-' + kind
+    const restored = createConversationRuntime(f.options)
+    await until(async () => !!(await restored.reviews.read(sessionId)).length)
+    const card = (await restored.reviews.read(sessionId))[0].items.find(
+      (item) => item.kind === 'memory'
+    )
+    assert.equal(card.statement, text)
+    assert.equal(card.scope, kind)
+    const undo = { sessionId, inputId: sessionId, id: card.id, action: 'undo' }
+    assert.equal(await f.runtime.reviews.answer({ ...undo, sessionId: 'recall-' + kind }), false)
+    assert.equal(await restored.reviews.answer(undo), true)
+    assert.equal(await restored.reviews.answer(undo), false)
+    await restored.close()
+    assert.deepEqual(await f.runtime.reviews.read(sessionId), [])
+    assert.equal((await memory.listEntries({ personId })).records.length, 0)
   }
   assert.equal(reviews.length, 2)
   assert.equal(f.frames.filter((m) => m.background === 'memory').length, 0)

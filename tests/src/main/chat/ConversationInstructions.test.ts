@@ -16,13 +16,12 @@ void test('Desktop 只保留产品规则，不重复注入 Platform 默认执行
   }
 })
 
-void test('主任务派发和续做时单独提供符合界面语言的标题', () => {
+void test('主任务派发和续做时建议提供符合界面语言的标题', () => {
   for (const locale of ['zh-CN', 'en-US'] as const) {
     const instructions = buildHostInstructions({ locale })
-    assert.match(instructions, /velaros:agents 的 start 或 resume 时必须传 title/)
-    assert.ok(
-      instructions.includes(locale === 'zh-CN' ? '用简体中文简短概括' : '用English简短概括')
-    )
+    assert.match(instructions, /velaros:agents 的 start 或 resume 时，建议.*title/)
+    assert.doesNotMatch(instructions, /必须传 title/)
+    assert.ok(instructions.includes(locale === 'zh-CN' ? '用简体中文填写' : '用English填写'))
     assert.match(instructions, /完整要求写入 task 或 input/)
     for (const audience of ['worker', 'auxiliary'] as const)
       assert.doesNotMatch(buildHostInstructions({ locale }, audience), /velaros:agents/)
@@ -79,7 +78,8 @@ void test('model text contains only enabled rule bodies, not audit metadata', ()
     )
     assert.doesNotMatch(manifest.text, /<!--|enabledReason=|revision=|source=|### desktop\./)
     assert.doesNotMatch(manifest.text, /最小充分检查|必要检查通过即收尾/)
-    assert.match(manifest.text, /执行代码首行/)
+    assert.match(manifest.text, /首行注释可作为执行卡片标题/)
+    assert.doesNotMatch(manifest.text, /30 字内|Python 用 #|Node 用 \/\//)
   }
 })
 
@@ -95,7 +95,10 @@ void test('instruction revisions follow content without manual version maintenan
   }
 })
 
-void test('task preparation stays outside main and worker prompts', () => {
+void test('only the main agent can request missing tools through the host', () => {
+  assert.match(buildHostInstructions({}, 'main'), /requestTool/)
+  for (const audience of ['worker', 'auxiliary'] as const)
+    assert.doesNotMatch(buildHostInstructions({}, audience), /requestTool/)
   for (const audience of ['main', 'worker', 'auxiliary'] as const)
     assert.doesNotMatch(
       buildHostInstructions({}, audience),

@@ -1,10 +1,9 @@
-import { skillConfirmation } from '@velaros-ai/host-runtime/SkillCapture'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { computerUseExecutable } from '../../infrastructure/storage/OfficialFeatureResources'
 
 import { IpcChannel } from '@velaros/ipc'
-import { dialog, nativeImage } from 'electron'
+import { nativeImage } from 'electron'
 
 import { createImageRasterResizer } from '@velaros-ai/capabilities/images/local'
 import type { MarkItDownLaunchSpec } from '@velaros-ai/capabilities/office'
@@ -119,8 +118,6 @@ export function assembleConversation(deps: {
     changed: () => typedIpc.renderer.broadcast(IpcChannel.ScheduledTasks_Changed, null),
   })
   const conversationRuntime = createConversationRuntime({
-    confirmSkill: async (detail, language, signal) =>
-      (await dialog.showMessageBox(skillConfirmation(detail, language, signal))).response === 1,
     scheduledTasks,
     resizeImage: createImageRasterResizer(nativeImage.createFromBuffer),
     handoff: (sessionId, directory, beforeMessageId, signal) =>
@@ -161,6 +158,10 @@ export function assembleConversation(deps: {
       shell: shellEnvironment.getShellPath(),
       home: homedir(),
     }),
+    skillCaptureEnabled: () => {
+      const assistant = deps.configService.systemConfig.auxiliaryModel
+      return assistant.enabled && assistant.skillCapture
+    },
     memoryForRun: () => deps.memory.forRun(),
     // 人员会话共用各自的受控页面；展示视图不改变浏览器模块或执行绑定。
     web: deps.web,

@@ -69,6 +69,9 @@ export enum IpcChannel {
   /** 列出当前工作区中由模型维护的受保护长期指令。 */
   Chat_ListWorkingNotes = 'chat:list-working-notes',
   Chat_ReadWorkingNote = 'chat:read-working-note',
+  Chat_GetReview = 'chat:get-review',
+  Chat_AnswerReview = 'chat:answer-review',
+  Chat_ReviewChanged = 'chat:review-changed',
   Chat_WorkingNotesChanged = 'chat:working-notes-changed',
   /** 用户侧更新目标生命周期状态。 */
   Chat_UpdateGoalLifecycle = 'chat:update-goal-lifecycle',

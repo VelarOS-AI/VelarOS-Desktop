@@ -308,7 +308,7 @@ function SettingsProbe() {
   return (
     <>
       <div id="system-status">
-        <AppConfigStatus status={model.footer.configStatus} showSaving={false} />
+        <AppConfigStatus status={model.footer.configStatus} />
       </div>
       <div id="provider-inputs">
         <ModelProviderConfigCard

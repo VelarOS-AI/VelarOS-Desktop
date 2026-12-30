@@ -44,7 +44,13 @@ export function resolveAuxiliaryModelRuntime({
   )
   return resolveExecutionModelRuntime(
     modelResolver,
-    { ...selected, reasoningLevel: 'low' },
+    {
+      ...selected,
+      reasoningLevel:
+        override.reasoningLevel && override.reasoningLevel !== 'auto'
+          ? override.reasoningLevel
+          : 'low',
+    },
     systemConfig,
     signal
   )

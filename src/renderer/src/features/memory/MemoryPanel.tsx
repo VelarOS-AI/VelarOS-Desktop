@@ -131,7 +131,7 @@ export function MemoryPanel({
         className={cx('body', memory.loading && records.length === 0 && 'loading')}
         aria-busy={memory.loading}
       >
-        {!personal && <AppConfigStatus status={memory.configStatus} showSaving={false} />}
+        {!personal && <AppConfigStatus status={memory.configStatus} />}
         {memory.error ? (
           <p role="alert" className={cx('empty')}>
             {translateAppErrorMessage(locale, memory.error)}
