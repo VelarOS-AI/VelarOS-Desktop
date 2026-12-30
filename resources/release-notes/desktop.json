@@ -3,6 +3,32 @@
   "product": "VelarOS",
   "releases": [
     {
+      "version": "0.3.63",
+      "releasedAt": "2026-12-30",
+      "title": {
+        "zh": "更新通道可在设置中切换",
+        "en": "Update channel is configurable in Settings"
+      },
+      "added": {
+        "zh": [
+          "设置 → 系统新增「更新通道」，可在正式版与预览版之间切换，切换后立即检查该通道的更新并持久化到本机。",
+          "同一安装包不再由构建期固定更新通道；首次启动使用安装包默认通道，之后以用户选择为准。"
+        ],
+        "en": [
+          "Settings → System now includes Update channel, allowing switching between Release and Preview; switching immediately checks the selected channel and persists the choice on this device.",
+          "An installer is no longer locked to a build-time update channel: it starts from the installer default and then follows the user's selection."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "个人资料页的更新提示改为引导用户前往设置切换通道。"
+        ],
+        "en": [
+          "The profile page update hint now points users to Settings to change the channel."
+        ]
+      }
+    },
+    {
       "version": "0.3.62",
       "releasedAt": "2026-12-30",
       "title": {
