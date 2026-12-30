@@ -3,6 +3,38 @@
   "product": "VelarOS",
   "releases": [
     {
+      "version": "0.3.66",
+      "releasedAt": "2026-12-30",
+      "title": {
+        "zh": "插件更新校验、内置工具安装与批准卡展示",
+        "en": "Plugin update checks, built-in tool install and approval card display"
+      },
+      "added": {
+        "zh": [
+          "插件更新会按所选版本重新校验：可用版本、已安装版本与目标版本不一致时提示重新选择，不再静默安装旧版本。",
+          "功能设置支持直接下载缺失的内置工具，沿用宿主的发行包校验，不接受页面传入的命令、URL 或安装脚本。",
+          "批准后的审批请求在对话外层保留一行标题，点击可查看内容与操作对象；功能设置卡片展示已安装标记与更新提示。",
+          "技能核对项展示技能名称；主会话提示要求每段执行脚本用首行注释写执行卡片标题，子任务必须传 title。",
+          "接入 Platform 1.0.37 与 UI 1.1.40：工作流提示要求收到新消息后首次操作前先用一句正文回应；审批卡统一浅灰底，工具读取的图片与已结算交互卡随「已处理」收起。"
+        ],
+        "en": [
+          "Plugin updates now re-validate the selected version: when the available, installed and target versions no longer agree, the user is asked to choose again instead of silently installing an older build.",
+          "Feature settings can download missing built-in tools directly, reusing the host release verification and never accepting commands, URLs or install scripts from the page.",
+          "Approved requests keep a single title row outside the conversation flow; opening it shows the content and the operation. Feature settings cards show an installed mark and an update hint.",
+          "Skill review items show the skill name; the main session prompt requires each executed script to carry a first-line comment as its card title, and child tasks must pass a title.",
+          "Adopted Platform 1.0.37 and UI 1.1.40: workflow guidance asks the model to reply in one visible sentence before the first action on a new message; approval cards use a neutral background, and tool-read images plus settled interaction cards fold into processed activity."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "移除 IPC 包中残留的旧版 Platform 链接，IPC 与 Desktop 重新加载同一份 Platform 1.0.37。"
+        ],
+        "en": [
+          "Removed a stale Platform link from the IPC package so IPC and Desktop load the same Platform 1.0.37 instance."
+        ]
+      }
+    },
+    {
       "version": "0.3.65",
       "releasedAt": "2026-12-30",
       "title": {
