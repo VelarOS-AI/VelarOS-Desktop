@@ -44,10 +44,10 @@ export function toConversationInput(
 }
 
 /**
- * 一次模型请求的上下文占用：分子是供应方报告的输入 token，分母是模型驱动的输入上限（已扣输出
+ * 一次模型请求的上下文占用：封段后先展示重建请求的估算，收到供应方输入用量后覆盖。分母是模型驱动的输入上限（已扣输出
  * 预留与安全余量）。
  */
-export function contextUsageFromProvider(input: {
+export function contextUsageForRequest(input: {
   turn: number
   model: string
   inputTokens: number

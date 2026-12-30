@@ -152,7 +152,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     coverage: '数据覆盖',
   },
   status: {
-    phaseCollectingContext: '正在压缩上下文',
+    phaseCollectingContext: '正在整理上下文',
     phaseExecuting: '执行中',
     phaseResearching: '思考中',
     phaseVerifying: '检查结果中',

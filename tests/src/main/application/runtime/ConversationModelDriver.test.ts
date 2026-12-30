@@ -6,7 +6,7 @@ import type { ModelDriver, ModelTurnDelta, ModelTurnRequest } from '@velaros-ai/
 import { ConversationModelDriver } from '@velaros-ai/host-runtime/ConversationModelDriver'
 import { createModelPool } from '@velaros-ai/velaros'
 import { ConversationContextCapacity } from '@velaros-ai/host-runtime/ConversationContextCapacity'
-import { contextUsageFromProvider } from '../../../../../src/main/domain/rules/ConversationRules'
+import { contextUsageForRequest } from '../../../../../src/main/domain/rules/ConversationRules'
 
 const Request: ModelTurnRequest = {
   instructions: 'test',
@@ -78,7 +78,7 @@ void test('unknown capacity starts at a large provisional budget and provider us
   assert.equal(model.limits.contextTokens, 1_000_000)
   assert.equal(model.limits.inputTokens, 963_904)
   assert.equal(model.nativeTools, true)
-  const usage = contextUsageFromProvider({
+  const usage = contextUsageForRequest({
     turn: 1,
     model: model.id,
     inputTokens: 260_000,

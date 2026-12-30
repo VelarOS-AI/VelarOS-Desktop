@@ -36,7 +36,7 @@ void test('context compression and output retries replace stale connection progr
   let session = createSession({ id: 'compression' })
   session = applyStreamStateToSession(session, { kind: 'reconnecting', attempt: 1 }).session
   for (const [teamPhase, detail] of [
-    ['collecting-context', '正在压缩上下文'],
+    ['collecting-context', '正在整理上下文'],
     ['retrying-output', '正在调整输出长度并重试'],
     ['researching', '思考中'],
   ] as const) {

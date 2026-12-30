@@ -66,7 +66,7 @@ import { ConversationRequestNotice } from '../../../shared/conversation/Conversa
 import { ConversationRunChangesNotice } from '../../../shared/conversation/ConversationRunChanges'
 import { userFacingError } from '../../../shared/UserFacingError'
 import {
-  contextUsageFromProvider,
+  contextUsageForRequest,
   conversationDone,
   stalledMessage,
   terminalStatusMessage,
@@ -1996,6 +1996,17 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         break
       }
       case 'turn':
+        // 用封段后首个实际组好的请求刷新占比，收到供应商 usage 后再校准。估算不参与计费。
+        if (run.modelLimits && event.compactedInputTokens !== undefined)
+          sink.handleExecutionState(
+            contextUsageForRequest({
+              turn: run.presentation?.turn ?? 0,
+              model: run.modelId ?? '',
+              inputTokens: event.compactedInputTokens,
+              limits: run.modelLimits,
+              timestamp: Date.now(),
+            })
+          )
         if (run.retryingModel || run.presentation?.turn === prior?.turn) break
         sink.handleExecutionState({
           kind: 'turn-start',
@@ -2056,7 +2067,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         )
         if (run.modelLimits)
           sink.handleExecutionState(
-            contextUsageFromProvider({
+            contextUsageForRequest({
               turn: run.presentation?.turn ?? 0,
               model: run.modelId ?? '',
               inputTokens: event.inputTokens,

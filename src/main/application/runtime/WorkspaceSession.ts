@@ -724,7 +724,11 @@ export class WorkspaceSession {
           maintenance:
             options.assistantModel === false
               ? false
-              : { model: options.assistantModel, routeKey: options.routeKey },
+              : {
+                  model: options.assistantModel,
+                  routeKey: options.routeKey,
+                  automatic: { mode: 'serial' },
+                },
           policy: { windowTokens: modelLimits.inputTokens },
           sources: projectSources,
           snapshots: projectSnapshots,

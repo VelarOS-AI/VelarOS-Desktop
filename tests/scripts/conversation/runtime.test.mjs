@@ -1063,7 +1063,9 @@ async function fixture(t, generate, overrides = {}) {
     id: 'integration-model',
     nativeTools: Boolean(overrides.fixtureNativeTools),
     limits: { contextTokens: 128000, inputTokens: 110000, outputTokens: 12000 },
-    estimate: async () => ({ tokens: 1000, precision: 'exact', basis: 'test' }),
+    estimate:
+      overrides.fixtureEstimate ??
+      (async () => ({ tokens: 1000, precision: 'exact', basis: 'test' })),
     async *stream(input, signal) {
       const phase = input.materials.find((material) => material.origin.startsWith('completion-'))
       if (phase) {
@@ -1221,6 +1223,104 @@ async function fixture(t, generate, overrides = {}) {
     configurations: () => configurations,
   }
 }
+
+test('serial compaction waits for the assistant and refreshes occupancy before provider usage', {
+  timeout: 30000,
+}, async (t) => {
+  let work = 0
+  let summaries = 0
+  const entered = Promise.withResolvers()
+  const resume = Promise.withResolvers()
+  const f = await fixture(
+    t,
+    async function* (input) {
+      work++
+      if (work > 12) {
+        yield { type: 'text', text: done(input) }
+      } else {
+        yield {
+          type: 'text',
+          text: execute(
+            input,
+            `import {output} from 'velaros';output('step ${work}' + 'x'.repeat(2000))`
+          ),
+        }
+      }
+      yield {
+        type: 'usage',
+        inputTokens: work > 12 ? 4200 : 51000,
+        outputTokens: 60,
+        cacheReadTokens: work > 12 ? 0 : 48000,
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      fixtureEstimate: async () => ({
+        tokens: summaries ? 4800 : work >= 12 ? 104000 : 51000,
+        precision: 'exact',
+        basis: 'test',
+      }),
+      fixtureToolSetup: false,
+      fixtureAssistant: async () => ({
+        id: 'history',
+        nativeTools: true,
+        limits: { contextTokens: 32000, inputTokens: 24000, outputTokens: 2048 },
+        estimate: async () => ({ tokens: 1000, precision: 'exact', basis: 'test' }),
+        async *stream(input) {
+          if (input.mode !== 'maintenance') {
+            yield { type: 'text', text: '{"action":"delegate"}' }
+          } else {
+            summaries++
+            entered.resolve()
+            await resume.promise
+            const { records } = JSON.parse(input.materials[0].text)
+            yield {
+              type: 'tool-call',
+              value: {
+                name: 'submit',
+                id: 'history',
+                input: {
+                  summary: 'Checked the parser',
+                  negativeAttempts: [],
+                  unresolved: [],
+                  evidence: [records.at(-1).ref],
+                },
+              },
+            }
+          }
+          yield { type: 'usage', inputTokens: 500, outputTokens: 50 }
+          yield { type: 'finish', reason: 'stop' }
+        },
+      }),
+    }
+  )
+  const run = f.runtime.resolve('session').submit(request(f.workspace))
+  await run.accepted
+  try {
+    await Promise.race([entered.promise, run.completed])
+    assert.equal(work, 12, JSON.stringify({ summaries, last: f.events.slice(-2) }))
+    await until(() => f.events.some((e) => e.payload?.teamPhase === 'collecting-context'))
+    assert.equal(
+      f.events.some((e) => e.payload?.kind === 'context-compacted'),
+      false
+    )
+  } finally {
+    resume.resolve()
+  }
+  await run.completed
+  assert.equal(summaries, 1)
+  assert.equal(work, 13)
+  const compacted = f.events.findIndex((e) => e.payload?.kind === 'context-compacted')
+  assert(compacted > 0)
+  const usage = f.events
+    .slice(compacted)
+    .filter((e) => e.payload?.kind === 'context-usage-estimate')
+    .map((e) => e.payload.estimatedTokens)
+  assert.deepEqual(usage, [4800, 4200])
+  assert(
+    !f.events.some((e) => e.payload?.kind === 'usage-telemetry' && e.payload.inputTokens === 4800)
+  )
+})
 
 test('Person and Node path changes preserve visible handoff with fresh private execution storage', {
   timeout: 30000,

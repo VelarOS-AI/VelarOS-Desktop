@@ -160,7 +160,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     coverage: 'Coverage',
   },
   status: {
-    phaseCollectingContext: 'Compressing context',
+    phaseCollectingContext: 'Organizing context',
     phaseExecuting: 'Executing',
     phaseResearching: 'Thinking',
     phaseVerifying: 'Checking results',
