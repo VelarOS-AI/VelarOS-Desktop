@@ -13,6 +13,9 @@ class DesktopUpdateIpc extends IpcEndpoint implements IpcAdapter {
 
   protected registerHandlers(): void {
     this.handleResult(IpcChannel.App_GetUpdateState, () => this.service.getState())
+    this.handleResult(IpcChannel.App_SetUpdateChannel, (_event, channel) =>
+      this.service.setChannel(channel)
+    )
     this.handleResult(IpcChannel.App_CheckForUpdates, () => this.service.checkForUpdates())
     this.handleResult(IpcChannel.App_DownloadUpdate, () => this.service.downloadUpdate())
     this.handleResult(IpcChannel.App_PauseUpdate, () => this.service.pauseUpdate())

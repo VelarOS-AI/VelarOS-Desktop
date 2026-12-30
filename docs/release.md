@@ -301,7 +301,7 @@ Windows 发布机必须 checkout 与 macOS staged 回执相同的 source commit�
     $env:VELAROS_RELEASE_REPO_TOKEN = gh auth token
     bun install --frozen-lockfile
     $env:VELAROS_DESKTOP_UPDATES = "core"
-    $env:VELAROS_DESKTOP_UPDATE_CHANNEL = "stable"
+    $env:VELAROS_DESKTOP_UPDATE_CHANNEL = "stable"  # 安装包默认通道；用户可在设置中切换
     bun run scripts:run package:win:both
     node scripts/publishing/publishReleaseCandidates.mjs --installers-dir artifacts/desktop --channel stable --stage-platform win32-x64 --source-commit $releaseCommit --source-repository VelarOS-AI/VelarOS-Desktop
     node scripts/publishing/publishReleaseCandidates.mjs --finalize-staged --catalog artifacts/release-metadata/candidate-catalog.json --channel stable --source-commit $releaseCommit --source-repository VelarOS-AI/VelarOS-Desktop

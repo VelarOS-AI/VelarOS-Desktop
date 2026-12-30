@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type {
+  DesktopUpdateChannel,
   PermissionConfirmationMode,
   SystemAdvancedRuntimeConfig,
   SystemNotificationPermissionStatus,
@@ -9,6 +10,7 @@ import { useMemoizedFn } from 'ahooks'
 
 import { useAppConfig, useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
 import type { AppConfigDomainStatus } from '@/hooks/app/provider/appContext.shared'
+import { setDesktopUpdateChannel, useDesktopUpdateState } from '@/hooks/app/useDesktopUpdate'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
@@ -42,6 +44,10 @@ interface UsePreferencesSettingsReturn {
     hint: string
     value: string
     onChange: (value: string) => void
+  }
+  updateChannel: PreferencesSelectControl<DesktopUpdateChannel> & {
+    label: string
+    hint: string
   }
   productAnalytics: {
     label: string
@@ -78,6 +84,7 @@ interface UsePreferencesSettingsReturn {
 export function usePreferencesSettings(): UsePreferencesSettingsReturn {
   const { openWebsitePage } = useCloudAccount()
   const { locale, setLocale, t, messageLatest } = useStableGlobalMessageTranslate()
+  const desktopUpdate = useDesktopUpdateState()
   const {
     debugFeaturesEnabled,
     setDebugFeaturesEnabled,
@@ -161,6 +168,24 @@ export function usePreferencesSettings(): UsePreferencesSettingsReturn {
       value: primaryColor,
       onChange: (color) => {
         void setPrimaryColor(color)
+      },
+    },
+    updateChannel: {
+      label: t('settings.updateChannelLabel'),
+      hint: t('settings.updateChannelHint'),
+      value: desktopUpdate.channel,
+      disabled: desktopUpdate.phase === 'restarting',
+      options: [
+        { value: 'stable', label: t('settings.updateChannelStable') },
+        { value: 'canary', label: t('settings.updateChannelCanary') },
+      ],
+      onChange: (channel) => {
+        void setDesktopUpdateChannel(channel).catch((error) => {
+          messageLatest.current.error({
+            title: t('settings.updateChannelChangeFailed'),
+            description: translateAppErrorMessage(locale, error),
+          })
+        })
       },
     },
     productAnalytics: {

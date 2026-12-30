@@ -35,6 +35,7 @@ import type {
   ChatStartupSessionStateResponse,
 } from './chatPersistenceContracts'
 import type { DesktopUpdateState } from './desktopAppContracts'
+import type { DesktopUpdateChannel } from './desktopConfigContracts'
 import {
   type BrowserWorkspaceArtifactsOverview,
   type DesktopBrowserPageCaptureFreezeEvent,
@@ -207,6 +208,10 @@ export type IpcRequestContracts = {
   [IpcChannel.ScheduledTasks_List]: IpcRequestContract<void, Result<ScheduledTaskSnapshot>>
   [IpcChannel.ScheduledTasks_Command]: IpcRequestContract<ScheduledTaskCommand, Result<void>>
   [IpcChannel.App_GetUpdateState]: IpcRequestContract<void, Result<DesktopUpdateState>>
+  [IpcChannel.App_SetUpdateChannel]: IpcRequestContract<
+    DesktopUpdateChannel,
+    Result<DesktopUpdateState>
+  >
   [IpcChannel.App_CheckForUpdates]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_DownloadUpdate]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_PauseUpdate]: IpcRequestContract<void, Result<DesktopUpdateState>>

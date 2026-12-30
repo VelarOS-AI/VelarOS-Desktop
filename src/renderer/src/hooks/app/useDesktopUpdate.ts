@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { DesktopUpdateState } from '@velaros/ipc'
+import type { DesktopUpdateChannel, DesktopUpdateState } from '@velaros/ipc'
 
 import { Log } from '@velaros-ai/velaros/core'
 import { Result } from '@velaros-ai/velaros/core/result'
@@ -39,6 +39,12 @@ export function useDesktopUpdateState(): DesktopUpdateState {
   }, [])
 
   return state
+}
+
+export async function setDesktopUpdateChannel(
+  channel: DesktopUpdateChannel
+): Promise<DesktopUpdateState> {
+  return Result.unwrap(await rendererIpc.app.setUpdateChannel(channel))
 }
 
 export async function checkDesktopUpdates(): Promise<DesktopUpdateState> {

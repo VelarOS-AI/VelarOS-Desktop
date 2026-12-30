@@ -47,6 +47,7 @@ import type {
   IpcResponse,
 } from './contracts'
 import type { DesktopUpdateState } from './desktopAppContracts'
+import type { DesktopUpdateChannel } from './desktopConfigContracts'
 import {
   type BrowserWorkspaceArtifactsOverview,
   type DesktopBrowserPageCaptureFreezeEvent,
@@ -207,6 +208,7 @@ interface RendererIpcMethodTable {
     listener: (change: IpcEventPayload<IpcChannel.People_Changed>) => void
   ) => () => void
   getUpdateState: () => Promise<Result<DesktopUpdateState>>
+  setUpdateChannel: (channel: DesktopUpdateChannel) => Promise<Result<DesktopUpdateState>>
   checkForUpdates: () => Promise<Result<DesktopUpdateState>>
   downloadUpdate: () => Promise<Result<DesktopUpdateState>>
   pauseUpdate: () => Promise<Result<DesktopUpdateState>>
@@ -469,6 +471,7 @@ export interface RendererIpcApi {
   >
   app: RendererIpcMethodPick<
     | 'getUpdateState'
+    | 'setUpdateChannel'
     | 'checkForUpdates'
     | 'downloadUpdate'
     | 'pauseUpdate'

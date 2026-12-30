@@ -49,6 +49,7 @@ export function resolveDroppedFilePath(file: File): string {
 export const rendererIpc = {
   app: {
     getUpdateState: () => invokeIpc(IpcChannel.App_GetUpdateState),
+    setUpdateChannel: (channel) => invokeIpc(IpcChannel.App_SetUpdateChannel, channel),
     checkForUpdates: () => invokeIpc(IpcChannel.App_CheckForUpdates),
     downloadUpdate: () => invokeIpc(IpcChannel.App_DownloadUpdate),
     pauseUpdate: () => invokeIpc(IpcChannel.App_PauseUpdate),

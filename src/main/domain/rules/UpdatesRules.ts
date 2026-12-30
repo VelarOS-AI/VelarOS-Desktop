@@ -1,9 +1,10 @@
 import type { DesktopUpdateChannel } from '@velaros/ipc'
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
+import { z } from 'zod'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import { EmptyArgsSchema } from '../../adapters/ipc/schemaPrimitives'
+import { EmptyArgsSchema, tuple } from '../../adapters/ipc/schemaPrimitives'
 import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 import type {
   CurrentSoftwareReleaseArtifact,
@@ -132,7 +133,10 @@ export function resolveDesktopUpdateChannel(value: unknown): DesktopUpdateChanne
   throw new AppError('VALIDATION', `Desktop 安装包包含无效更新通道：${String(value)}`)
 }
 
+const DesktopUpdateChannelSchema = z.enum(['stable', 'canary'])
+
 export const UpdatesIpcRequestArgSchemas = {
+  [IpcChannel.App_SetUpdateChannel]: tuple([DesktopUpdateChannelSchema]),
   [IpcChannel.App_CheckForUpdates]: EmptyArgsSchema,
   [IpcChannel.App_DownloadUpdate]: EmptyArgsSchema,
   [IpcChannel.App_PauseUpdate]: EmptyArgsSchema,

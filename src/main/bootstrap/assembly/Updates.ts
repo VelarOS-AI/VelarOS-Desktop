@@ -9,14 +9,16 @@ import type {
   SoftwareReleaseSource,
 } from '../../application/services/DesktopUpdateService'
 import { DesktopUpdateService } from '../../application/services/DesktopUpdateService'
+import { UpdatePreferencesStore } from '../../infrastructure/storage/UpdatePreferencesStore'
 import EmbeddedDesktopUpdateChannel from '../../domain/rules/UpdatesEmbeddedUpdateChannel'
 import { resolveDesktopUpdateChannel } from '../../domain/rules/UpdatesRules'
 import { isUpdateWifi } from '@velaros-ai/host-runtime/UpdateNetwork'
 import { WindowsArchiveUpdater } from '../../infrastructure/native/WindowsArchiveUpdater'
 import type { StandardNodeRuntime } from '../../infrastructure/StandardNodeRuntime'
 import { UpdateDownloadCache } from '@velaros-ai/host-runtime/UpdateDownloadCache'
+import { StoragePaths } from '@shared/constants/storage'
 
-/** 构建写入安装包的固定通道；开发构建为 stable。 */
+/** 安装包默认通道；用户可在设置中切换并持久化到本机。 */
 const InstalledDesktopUpdateChannel = resolveDesktopUpdateChannel(EmbeddedDesktopUpdateChannel)
 
 /** 注入原生更新器与安装身份，更新服务只借用账号的发布源接口。 */
@@ -27,9 +29,14 @@ export function assembleUpdates(
   profile: 'lite' | 'pro',
   installationReady: () => boolean
 ): DesktopUpdateServiceApi {
+  const preferences = new UpdatePreferencesStore(
+    join(dataRoot, StoragePaths.APP_ROOT_DIR, 'update-preferences.json'),
+    InstalledDesktopUpdateChannel
+  )
   return new DesktopUpdateService({
     releases,
     profile,
+    preferences,
     // Pro 首装可能仍在后台展开离线归档，此时完整更新必须保留本地来源。
     canReuseSeed: async (id) => installationReady() && runtime.canReuse(id),
     isWifi: isUpdateWifi,

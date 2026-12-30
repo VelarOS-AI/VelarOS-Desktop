@@ -1,6 +1,7 @@
 export enum IpcChannel {
   // App
   App_GetUpdateState = 'app:get-update-state',
+  App_SetUpdateChannel = 'app:set-update-channel',
   App_CheckForUpdates = 'app:check-for-updates',
   App_DownloadUpdate = 'app:download-update',
   App_PauseUpdate = 'app:pause-update',

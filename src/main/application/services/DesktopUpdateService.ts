@@ -8,6 +8,7 @@ import { releaseForProfile, validateReleaseCatalog } from '../../domain/rules/Up
 import type {
   CurrentSoftwareReleaseArtifact,
   DesktopUpdateListener,
+  DesktopUpdatePreferences,
   DesktopUpdateProfile,
   DesktopUpdateTarget,
   ResolvedSoftwareReleaseCatalog,
@@ -45,6 +46,7 @@ interface DesktopUpdateServiceOptions extends DesktopUpdateTarget {
   readonly profile?: DesktopUpdateProfile
   readonly canReuseSeed?: (id: string) => Promise<boolean>
   readonly isWifi?: () => Promise<boolean>
+  readonly preferences?: DesktopUpdatePreferences
 }
 
 /** 主进程唯一的更新状态机，借用组合根提供的 Electron 更新器。 */
@@ -55,6 +57,7 @@ export interface DesktopUpdateServiceApi {
   wake(): void
   reconnect(): void
   checkForUpdates(): Promise<DesktopUpdateState>
+  setChannel(channel: DesktopUpdateChannel): Promise<DesktopUpdateState>
   downloadUpdate(): Promise<DesktopUpdateState>
   pauseUpdate(): Promise<DesktopUpdateState>
   restartToUpdate(): void | Promise<void>
@@ -71,6 +74,16 @@ export class DesktopUpdateService
 {
   public constructor(options: DesktopUpdateServiceOptions) {
     const { releases, profile } = options
+    let fallbackChannel = options.channel
+    const fallbackPreferences: DesktopUpdatePreferences = {
+      get channel() {
+        return fallbackChannel
+      },
+      automaticDownloads: true,
+      setChannel(next: DesktopUpdateChannel) {
+        fallbackChannel = next
+      },
+    }
     const available = async (id: string) => {
       try {
         return (await options.canReuseSeed?.(id)) ?? false
@@ -81,7 +94,7 @@ export class DesktopUpdateService
     }
     super({
       ...options,
-      preferences: { channel: options.channel, automaticDownloads: true },
+      preferences: options.preferences ?? fallbackPreferences,
       createCancellation: () => new CancellationToken(),
       closedError: () =>
         userFacingError('UNAVAILABLE', 'Desktop update service has been disposed.', {
@@ -122,5 +135,9 @@ export class DesktopUpdateService
           }
         : undefined,
     })
+  }
+
+  public override setChannel(channel: DesktopUpdateChannel) {
+    return super.setChannel(channel)
   }
 }

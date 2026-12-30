@@ -22,9 +22,10 @@ Windows 安装结束后，系统控制台宿主中的 PowerShell 在 worker 存�
 
 ## 更新通道分层
 
-- **Desktop 只发两条通道：`stable` 与 `canary`。** 构建期由 `VELAROS_DESKTOP_UPDATE_CHANNEL` 注入，
-  缺省为 `stable`；取值不在集合内时构建直接失败，避免 canary 包被静默当成 stable 出厂。
-- **Workbench 另有 `beta` 档**，属于运行时可选的更新通道。两端对预发布的判定一致：
-  `channel !== 'stable'` 即允许预发布，`stable` 才要求签名与公证。
-- Desktop 只取自己构建写入的那条通道，因此 Workbench 的 `beta` 发布物不会被 Desktop 消费。
-  新增通道需要同时改构建注入、安装包校验和发布流水线，不能只放宽解析。
+- **Desktop 与 Workbench 的更新通道都可以在运行时切换。** 安装包用 `VELAROS_DESKTOP_UPDATE_CHANNEL`
+  给出首次启动的默认值（`stable` 或 `canary`），用户在「设置 → 系统 → 更新通道」中可随时选择正式版
+  或预览版；选择保存在本机 `storage/update-preferences.json`，重启后保留。
+- **端对预发布的判定一致**：`channel !== 'stable'` 即允许预发布，`stable` 才要求签名与公证。
+  Workbench 另保留 `beta` 档，`beta` 发布物不会被 Desktop 消费。
+- Cloud 允许把同一个版本组发布到 `stable` 与 `canary` 两个通道；复制到正式版前仍需满足
+  正式版的 SHA-256、签名与公证校验。

@@ -48,3 +48,11 @@ export interface DesktopUpdateTarget {
   readonly arch: string
 }
 export type DesktopUpdateListener = (state: DesktopUpdateState) => void
+
+/** 更新生命周期读取的偏好；主进程用持久化存储实现，测试可用内存实现。 */
+export interface DesktopUpdatePreferences {
+  readonly channel: DesktopUpdateChannel
+  readonly automaticDownloads: boolean
+  setChannel?(channel: DesktopUpdateChannel): void
+  setAutomaticDownloads?(enabled: boolean): void
+}

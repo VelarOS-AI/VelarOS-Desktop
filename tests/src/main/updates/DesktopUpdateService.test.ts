@@ -557,6 +557,56 @@ void describe('DesktopUpdateService', () => {
     assert.equal(updater.allowPrerelease, true)
     await service.dispose()
   })
+
+  void test('switches the update channel at runtime and persists through preferences', async () => {
+    const stable = createReleaseSource()
+    const canary = createReleaseSource({ channel: 'canary' })
+    const requestedChannels: string[] = []
+    const source: SoftwareReleaseSource = {
+      getCurrentSoftwareReleases: async (request) => {
+        requestedChannels.push(request.channel)
+        return request.channel === 'canary' ? canary.catalog : stable.catalog
+      },
+      fetchSoftwareReleaseArtifact: async (input, init) =>
+        (requestedChannels.at(-1) === 'canary'
+          ? canary.source
+          : stable.source
+        ).fetchSoftwareReleaseArtifact(input, init),
+    }
+    const updater = new FakeUpdater()
+    let persisted: 'stable' | 'canary' = 'stable'
+    const preferences = {
+      get channel() {
+        return persisted
+      },
+      automaticDownloads: true,
+      setChannel: (channel: 'stable' | 'canary') => {
+        persisted = channel
+      },
+    }
+    const service = new DesktopUpdateService({
+      releases: source,
+      updater,
+      preferences,
+      channel: 'stable',
+      currentVersion: '0.1.7',
+      isPackaged: true,
+      platform: 'darwin',
+      arch: 'arm64',
+    })
+    try {
+      assert.equal(service.getState().channel, 'stable')
+      assert.equal(service.getState().phase, 'idle')
+      await service.setChannel('canary')
+      assert.equal(persisted, 'canary')
+      assert.equal(service.getState().channel, 'canary')
+      assert.equal(service.getState().phase, 'available')
+      assert.equal(updater.allowPrerelease, true)
+      assert.ok(requestedChannels.includes('canary'))
+    } finally {
+      await service.dispose()
+    }
+  })
 })
 
 void describe('ReleaseFeedServer transfer ownership', () => {
