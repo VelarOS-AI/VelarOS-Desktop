@@ -3,6 +3,34 @@
   "product": "VelarOS",
   "releases": [
     {
+      "version": "0.3.62",
+      "releasedAt": "2026-12-30",
+      "title": {
+        "zh": "执行环境与对话体验改进",
+        "en": "Execution environment and conversation improvements"
+      },
+      "added": {
+        "zh": [
+          "接入共享 UI 1.1.38，多语言展示执行卡、简化单项操作并将回复状态移到末尾。",
+          "主会话支持 Bash 执行环境，设置页同步显示 Bash 状态。",
+          "主会话提示语言跟随界面语言，不再取决于开发或正式构建模式。"
+        ],
+        "en": [
+          "Adopted shared UI 1.1.38 with language-aware execution cards, streamlined single actions and reply status moved to the end.",
+          "The main session now supports a Bash execution environment, and the settings page shows Bash status.",
+          "Main-session prompt language now follows the interface language instead of the development or production build mode."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "平台运行时升级到 1.0.34 与 host-runtime 1.7.9，系统提示按实际状态交付，减少固定提示内容。"
+        ],
+        "en": [
+          "Upgraded to Platform 1.0.34 and host-runtime 1.7.9 so system guidance is delivered based on actual state, reducing fixed prompt content."
+        ]
+      }
+    },
+    {
       "version": "0.3.61",
       "releasedAt": "2026-12-30",
       "title": {
