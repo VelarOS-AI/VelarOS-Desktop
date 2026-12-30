@@ -20,6 +20,10 @@
           "The organizing label changed to \"Organizing context\"; the auxiliary model now organizes history serially, and the first request after organizing is told to continue rather than repeat finished steps.",
           "The context usage ring is first refreshed with the rebuilt request estimate and then calibrated by provider usage; earlier goals are shown as head and tail excerpts that keep later conditions."
         ]
+      },
+      "fixed": {
+        "zh": [],
+        "en": []
       }
     },
     {
