@@ -3,6 +3,34 @@
   "product": "VelarOS",
   "releases": [
     {
+      "version": "0.3.64",
+      "releasedAt": "2026-12-30",
+      "title": {
+        "zh": "调试面板实时追踪与运行时升级",
+        "en": "Live debug tracing and runtime upgrade"
+      },
+      "added": {
+        "zh": [
+          "调试面板支持在模型流式输出期间实时查看本轮请求与响应，并按原始派发顺序追踪回合。",
+          "新增调试回合列表与评估视图的按需加载，展示更完整的请求、响应与差异信息。",
+          "接入 Platform 1.0.35、host-runtime 1.7.10 与 UI 1.1.39：脚本声明语言在预览阶段正确透传，输入框自动高度在下一帧按最终宽度重算。"
+        ],
+        "en": [
+          "The debug panel now shows the current request and response while the model is still streaming, and follows turns in their original dispatch order.",
+          "Added a debug turn list and lazy loading for the evaluation view, with more complete request, response and diff details.",
+          "Adopted Platform 1.0.35, host-runtime 1.7.10 and UI 1.1.39: script declaration languages are forwarded in previews, and the composer auto-height remeasures on the next frame at the final width."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "脚本源码的语法错误不再写入调试日志。"
+        ],
+        "en": [
+          "Syntax errors in script source are no longer written to the debug log."
+        ]
+      }
+    },
+    {
       "version": "0.3.63",
       "releasedAt": "2026-12-30",
       "title": {
