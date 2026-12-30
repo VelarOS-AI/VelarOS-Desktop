@@ -31,7 +31,13 @@ test('late cards attach to their original reply; stale suggestions cannot touch 
           inputId: 'one',
           items: [
             { id: 'm', kind: 'memory', scope: 'user', statement: 'weekly preference' },
-            { id: 's', kind: 'skill', saved: false, detail: 'Skill title\nFull skill' },
+            {
+              id: 's',
+              kind: 'skill',
+              name: '检查订单',
+              saved: false,
+              detail: 'Skill title\nFull skill',
+            },
           ],
         },
       ]
@@ -41,7 +47,7 @@ test('late cards attach to their original reply; stale suggestions cannot touch 
     const first = page.locator('#answer')
     await first.locator('summary').first().click()
     assert.equal(await first.getByText('chat.reviewUser', { exact: false }).isVisible(), true)
-    await first.locator('summary').last().click()
+    assert.equal(await first.locator('pre').isVisible(), true)
     assert.equal(await first.locator('pre').innerText(), 'Skill title\nFull skill')
     assert.equal(await page.locator('#latest').innerText(), '')
     assert.equal(await draft.inputValue(), '正在输入')
@@ -59,7 +65,11 @@ test('late cards attach to their original reply; stale suggestions cannot touch 
       window.cards = [{ inputId: 'one', items: [{ ...skill, saved: true }] }]
       window.changed({ sessionId: 'chat' })
     })
-    await first.getByText('chat.reviewSkillSaved').waitFor()
+    const saved = first.getByText('chat.reviewSkillSaved · 检查订单')
+    await saved.waitFor()
+    assert.equal(await first.locator('pre').isVisible(), false)
+    await saved.click()
+    assert.equal(await first.locator('pre').isVisible(), true)
     assert.equal(await first.getByRole('button').count(), 0)
     assert.equal(await page.locator('#latest').innerText(), '')
     assert.deepEqual(errors, [])

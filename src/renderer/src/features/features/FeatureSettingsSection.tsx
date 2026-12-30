@@ -9,9 +9,7 @@ import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SearchField } from '@velaros-ai/ui/primitives/forms/SearchField'
-import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 import { SettingsSection, SettingsStatus } from '@velaros-ai/ui/product/layout/Settings'
-import { toNullable } from '@velaros-ai/velaros/core'
 
 import { isFeatureInstalled } from './featureAvailability'
 import { getTourCurrentStep, useTourStore } from '@/features/onboarding/model/tourController'
@@ -37,15 +35,6 @@ const categories = [
 ] as const
 
 const cx = StyleUtils.bindCx(styles)
-
-/** 确认与入口共用当前目录的可卸载条件，不让旧展示快照保留操作资格。 */
-function isRemovableFeature(feature: DesktopFeature): boolean {
-  return (
-    !feature.fileSkill &&
-    feature.installed &&
-    !(feature.delivery ? feature.delivery === 'builtin' : feature.builtin)
-  )
-}
 
 function hasUpdate(feature: DesktopFeature): boolean {
   return !!(
@@ -113,6 +102,7 @@ export function FeatureSettingsSection(): ReactElement {
       featureSource(feature, t),
       ...(feature.toolDependencies ?? []),
       feature.version,
+      feature.availableVersion,
     ]
       .join(' ')
       .toLocaleLowerCase(locale)
@@ -129,13 +119,6 @@ export function FeatureSettingsSection(): ReactElement {
   )
   const [selectedId, setSelectedId] = useState<Nullable<string>>(null)
   const selected = model.features.find((feature) => feature.id === selectedId)
-  const [removalId, setRemovalId] = useState<Nullable<string>>(null)
-  const removal = toNullable(
-    model.features.find((feature) => feature.id === removalId && isRemovableFeature(feature))
-  )
-  useEffect(() => {
-    if (removalId && !removal) setRemovalId(null)
-  }, [removal, removalId])
   useEffect(() => {
     if (selectedId && !selected) setSelectedId(null)
   }, [selected, selectedId])
@@ -158,9 +141,11 @@ export function FeatureSettingsSection(): ReactElement {
         )
       }
     >
-      {model.installation && !model.installation.distributionId && (
-        <SettingsStatus>{t('settings.featureImporting')}</SettingsStatus>
-      )}
+      {model.installation &&
+        !model.installation.distributionId &&
+        !model.installation.localToolId && (
+          <SettingsStatus>{t('settings.featureImporting')}</SettingsStatus>
+        )}
       {model.failed && (
         <div role="alert">
           <Button size="sm" variant="outline" onClick={() => void model.refresh()}>
@@ -249,6 +234,7 @@ export function FeatureSettingsSection(): ReactElement {
                     ? progress.requestId
                     : undefined
                 const installing =
+                  model.installation?.localToolId === feature.id ||
                   !!progress ||
                   (!!feature.distributionId &&
                     model.installation?.distributionId === feature.distributionId)
@@ -283,96 +269,95 @@ export function FeatureSettingsSection(): ReactElement {
                         {isFeatureInstalled(feature) ? (
                           <span>
                             <CheckCircleIcon size={14} weight="fill" />
-                            {t('settings.featureInstalled')}
+                            <span className={cx('installedLabel')}>
+                              {t('settings.featureInstalled')}
+                              {hasUpdate(feature) && (
+                                <small className={cx('updateHint')}>
+                                  {t('settings.featureUpdateAvailable')}
+                                </small>
+                              )}
+                            </span>
                           </span>
                         ) : (
                           <span>{t('settings.featureNotInstalled')}</span>
                         )}
-                        {!!feature.diagnostics.length ? (
+                        {!!feature.diagnostics.length && (
                           <span className={cx('warning')}>
                             <WarningCircleIcon size={14} weight="fill" />
                             {t('settings.featureNeedsConfiguration')}
                           </span>
-                        ) : hasUpdate(feature) ? (
-                          <span>
-                            {t('settings.featureUpdateReady', {
-                              version: feature.availableVersion!,
-                            })}
-                          </span>
-                        ) : null}
+                        )}
                       </div>
-                      {feature.localTool && !feature.localTool.available && (
-                        <FeatureTransferButton
-                          action="download"
-                          name={feature.text.name}
-                          disabled={false}
-                          onClick={() =>
-                            window.open(feature.localTool!.url, '_blank', 'noopener,noreferrer')
-                          }
-                        />
-                      )}
-                      {!feature.localTool &&
-                        feature.installed &&
-                        (feature.generation || feature.builtin) && (
+                      <div className={cx('controls')}>
+                        {feature.localTool && !feature.localTool.available && (
                           <FeatureTransferButton
-                            action="export"
+                            action="download"
                             name={feature.text.name}
                             disabled={model.busy || installing}
-                            onClick={() =>
-                              void model.exportFeature({
-                                id: feature.id,
-                                generation: feature.generation,
-                              })
-                            }
+                            pending={installing ? 'installing' : undefined}
+                            onClick={() => void model.install({ localToolId: feature.id })}
                           />
                         )}
-                      {isFeatureInstalled(feature) &&
-                        feature.installed &&
-                        feature.enabled !== undefined && (
-                          <Switch
-                            className={cx('switchControl')}
-                            aria-label={t('settings.featureEnabled', { name: feature.text.name })}
-                            checked={feature.enabled !== false}
-                            disabled={model.busy || installing}
-                            onCheckedChange={(enabled) =>
-                              void model.setEnabled(feature.id, enabled)
-                            }
-                          />
-                        )}
-                      {isRemovableFeature(feature) && (
-                        <Button
-                          className={cx('cardControl')}
-                          size="sm"
-                          variant="ghost"
-                          disabled={model.busy || installing}
-                          onClick={() => setRemovalId(feature.id)}
-                        >
-                          {t('settings.featureRemove')}
-                        </Button>
-                      )}
-                      {downloadId ? (
-                        <FeatureTransferButton
-                          action={progress?.phase === 'paused' ? 'resume' : 'pause'}
-                          name={feature.text.name}
-                          disabled={false}
-                          onClick={() =>
-                            void model.setDownloadPaused(downloadId, progress?.phase !== 'paused')
-                          }
-                        />
-                      ) : (
-                        feature.distributionId &&
-                        (!feature.installed || hasUpdate(feature)) && (
+                        {!feature.localTool &&
+                          feature.installed &&
+                          (feature.generation || feature.builtin) && (
+                            <FeatureTransferButton
+                              action="export"
+                              name={feature.text.name}
+                              disabled={model.busy || installing}
+                              onClick={() =>
+                                void model.exportFeature({
+                                  id: feature.id,
+                                  generation: feature.generation,
+                                })
+                              }
+                            />
+                          )}
+                        {downloadId ? (
                           <FeatureTransferButton
-                            action={feature.installed ? 'update' : 'install'}
+                            action={progress?.phase === 'paused' ? 'resume' : 'pause'}
                             name={feature.text.name}
-                            disabled={model.busy || installing}
-                            pending={installing ? (progress?.phase ?? 'installing') : undefined}
+                            disabled={false}
                             onClick={() =>
-                              void model.install({ distributionId: feature.distributionId })
+                              void model.setDownloadPaused(downloadId, progress?.phase !== 'paused')
                             }
                           />
-                        )
-                      )}
+                        ) : (
+                          feature.distributionId &&
+                          (!feature.installed || hasUpdate(feature)) && (
+                            <FeatureTransferButton
+                              action={feature.installed ? 'update' : 'install'}
+                              updateVersion={
+                                feature.installed ? feature.availableVersion : undefined
+                              }
+                              name={feature.text.name}
+                              disabled={model.busy || installing}
+                              pending={installing ? (progress?.phase ?? 'installing') : undefined}
+                              onClick={() =>
+                                void model.install({
+                                  distributionId: feature.distributionId,
+                                  ...(feature.installed && {
+                                    updateVersion: feature.availableVersion,
+                                  }),
+                                })
+                              }
+                            />
+                          )
+                        )}
+                        {isFeatureInstalled(feature) &&
+                          feature.installed &&
+                          feature.enabled !== undefined && (
+                            <Switch
+                              className={cx('switchControl')}
+                              aria-label={t('settings.featureEnabled', { name: feature.text.name })}
+                              checked={feature.enabled !== false}
+                              disabled={model.busy || installing}
+                              onCheckedChange={(enabled) =>
+                                void model.setEnabled(feature.id, enabled)
+                              }
+                            />
+                          )}
+                      </div>
                     </footer>
                   </article>
                 )
@@ -390,39 +375,6 @@ export function FeatureSettingsSection(): ReactElement {
           />
         </Suspense>
       )}
-      <SettingsPanelDialog
-        open={!!removal}
-        onOpenChange={(open) => {
-          if (!open) setRemovalId(null)
-        }}
-        title={t('settings.featureRemove')}
-        description={t('settings.featureRemoveHint', { name: removal?.text.name ?? '' })}
-        size="md"
-        chroming="soft"
-        footer={
-          <>
-            <Button size="sm" variant="outline" onClick={() => setRemovalId(null)}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              size="sm"
-              disabled={model.busy}
-              onClick={() => {
-                if (removal) {
-                  const id = removal.id
-                  void model.remove(id).then((removed) => {
-                    if (removed) setRemovalId((current) => (current === id ? null : current))
-                  })
-                }
-              }}
-            >
-              {t('settings.featureRemove')}
-            </Button>
-          </>
-        }
-      >
-        {null}
-      </SettingsPanelDialog>
     </SettingsSection>
   )
 }

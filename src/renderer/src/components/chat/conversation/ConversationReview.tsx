@@ -1,10 +1,12 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react'
 import { BookmarkSimpleIcon } from '@phosphor-icons/react/dist/csr/BookmarkSimple'
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
+import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
 import { StackIcon } from '@phosphor-icons/react/dist/csr/Stack'
 import type { ChatReview, ChatReviewAnswer } from '@velaros/ipc'
 import { reviewsByReply } from '@/runtime/conversation/reviewsByReply'
 import type { ConversationView } from '@velaros-ai/ui/conversation'
+import { CardTextButton } from '@velaros-ai/ui/product/layout/CardKit'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Log } from '@velaros-ai/velaros/core'
 import { Result } from '@velaros-ai/velaros/core/result'
@@ -99,24 +101,29 @@ function SkillCard({ row, item }: { row: AnchoredReview; item: Extract<Item, { k
   const { answer, busy, failed } = useReviewAction(row, item.id)
   return (
     <section className={styles.skill}>
-      <details>
+      <details key={item.saved ? 'saved' : 'pending'} open={!item.saved}>
         <summary>
-          <StackIcon size={17} />
-          <strong>{t(item.saved ? 'chat.reviewSkillSaved' : 'chat.reviewSkill')}</strong>
-          <span>{item.detail.split('\n', 1)[0]}</span>
-          <CaretRightIcon size={14} />
+          {item.saved ? (
+            <CheckIcon size={13} weight="bold" className={styles.check} />
+          ) : (
+            <StackIcon size={14} />
+          )}
+          <strong>
+            {t(item.saved ? 'chat.reviewSkillSaved' : 'chat.reviewSkill')} · {item.name}
+          </strong>
+          <CaretRightIcon size={12} />
         </summary>
         <pre>{item.detail}</pre>
       </details>
       {!item.saved && (
         <div className={styles.actions}>
           {failed && <span role="alert">{t('chat.reviewFailed')}</span>}
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => void answer('cancel')}>
+          <CardTextButton tone="neutral" disabled={busy} onClick={() => void answer('cancel')}>
             {t('common.cancel')}
-          </Button>
-          <Button size="sm" disabled={busy} onClick={() => void answer('approve')}>
+          </CardTextButton>
+          <CardTextButton tone="approve" disabled={busy} onClick={() => void answer('approve')}>
             {t('chat.reviewApprove')}
-          </Button>
+          </CardTextButton>
         </div>
       )}
     </section>

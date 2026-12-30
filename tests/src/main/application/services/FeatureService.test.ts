@@ -180,13 +180,13 @@ async function fixture(
       bytes = await readFile(path)
     },
     distribution,
-    publishAuthor: async (id: string, bytesToPublish: Uint8Array) => {
+    publishAuthor: async (id: string, bytesToPublish: Uint8Array, version = '1.0.0') => {
       bytes = Buffer.from(bytesToPublish)
       authorFeatures[id] = {
         name: 'Reading notes',
         category: 'skill',
         description: 'Project notes',
-        version: '1.0.0',
+        version,
         platforms: {
           [`${process.platform}-${process.arch}`]: {
             file: `author-feature-${'1'.repeat(64)}-${process.platform}-${process.arch}.zip`,
@@ -1524,7 +1524,8 @@ test('暂停保持进度并复用同一次响应，取消暂停中的下载释�
 })
 
 test('远端目录显示独立升级，更新说明可以随版本变化', async () => {
-  const f = await fixture()
+  const f = await fixture(undefined, 'lite')
+  await f.service.initialize()
   await f.packagePlugin()
   await f.service.install({ requestId: randomUUID(), distributionId: 'markitdown' })
   f.publishVersion('1.2.0')
@@ -1543,8 +1544,82 @@ test('远端目录显示独立升级，更新说明可以随版本变化', async
     version: f.releaseVersion,
     availableVersion: '1.2.0',
   })
-  await f.service.install({ requestId: randomUUID(), distributionId: 'markitdown' })
-  expect(await packageEntry()).toMatchObject({ version: '1.2.0', description: 'Updated converter' })
+  const original = await packageEntry()
+  await f.service.setEnabled(original!.id, false)
+  const update = () =>
+    f.service.install({
+      requestId: randomUUID(),
+      distributionId: 'markitdown',
+      updateVersion: '1.2.0',
+    })
+  f.publishVersion('1.3.0')
+  await expect(update()).rejects.toMatchObject({ code: 'CONFLICT' })
+  expect(await packageEntry()).toMatchObject({
+    generation: original!.generation,
+    availableVersion: '1.3.0',
+    enabled: false,
+  })
+  f.publishVersion('1.2.0')
+  await update()
+  const updated = await packageEntry()
+  expect(updated).toMatchObject({
+    version: '1.2.0',
+    availableVersion: '1.2.0',
+    description: 'Updated converter',
+    enabled: false,
+  })
+  expect(updated!.generation).not.toBe(original!.generation)
+  await expect(update()).rejects.toMatchObject({ code: 'CONFLICT' })
+  f.publishVersion('1.3.0')
+  f.badChecksum()
+  await expect(
+    f.service.install({
+      requestId: randomUUID(),
+      distributionId: 'markitdown',
+      updateVersion: '1.3.0',
+    })
+  ).rejects.toThrow('checksum')
+  expect(await packageEntry()).toMatchObject({
+    version: '1.2.0',
+    generation: updated!.generation,
+    enabled: false,
+  })
+})
+
+test('本地目录版本不触发虚假升级，有新版完整介质时可离线更新', async () => {
+  const f = await fixture(undefined, 'pro')
+  const manifest = { id: 'markitdown', version: '9.0.0' }
+  expect(f.service.distributions.availableVersion(manifest, '1.0.0')).toBe('1.0.0')
+  await f.packagePlugin()
+  await f.service.install({ requestId: randomUUID(), distributionId: manifest.id })
+  f.publishVersion('1.3.0')
+  await f.packagePlugin(async (source) => {
+    const file = join(source, 'plugin.json')
+    await writeFile(
+      file,
+      JSON.stringify({ ...JSON.parse(await readFile(file, 'utf8')), version: '1.3.0' })
+    )
+  })
+  const {
+    value: { plugins },
+  } = await f.distribution.getPluginManifest()
+  const offline = await readFile(join(f.root, 'plugin.tar.gz'))
+  f.archives.seeds = () => plugins
+  f.archives.seedResponse = () => new Response(offline)
+  f.distribution.getPluginManifest = async () => {
+    throw new Error('unexpected network request')
+  }
+  const next = f.createService()
+  await next.initialize()
+  const card = async () =>
+    (await next.catalog()).find((item) => item.distributionId === manifest.id)
+  expect(await card()).toMatchObject({ version: f.releaseVersion, availableVersion: '1.3.0' })
+  await next.install({
+    requestId: randomUUID(),
+    distributionId: manifest.id,
+    updateVersion: '1.3.0',
+  })
+  expect(await card()).toMatchObject({ version: '1.3.0', availableVersion: '1.3.0' })
 })
 
 test('Pro 从介质准备不显示网络下载，用户移除后重启不重新预装', async () => {
@@ -1663,6 +1738,24 @@ test('受控目录下发的作者 ZIP 注册真实页面，重启保留来源和
   })
   await reopened.setEnabled(id, false)
   expect(await reopened.readViewAsset(installed.generation!, 'ui/notes.html')).toBeNull()
+  zip.file('feature.json', JSON.stringify({ ...manifest, version: '1.1.0' }))
+  zip.file('ui/notes.html', '<h1>Updated notes</h1>')
+  await f.publishAuthor(id, await zip.generateAsync({ type: 'uint8array' }), '1.1.0')
+  await reopened.refreshDistributions()
+  expect((await reopened.catalog()).find((item) => item.id === id)).toMatchObject({
+    version: '1.0.0',
+    availableVersion: '1.1.0',
+    enabled: false,
+  })
+  await reopened.install({ requestId: randomUUID(), distributionId: id, updateVersion: '1.1.0' })
+  const afterUpdate = f.createService()
+  await afterUpdate.initialize()
+  const updated = (await afterUpdate.catalog()).find((item) => item.id === id)!
+  expect(updated).toMatchObject({ version: '1.1.0', enabled: false, distributionId: id })
+  await afterUpdate.setEnabled(id, true)
+  expect(
+    await (await afterUpdate.readViewAsset(updated.generation!, 'ui/notes.html'))?.text()
+  ).toBe('<h1>Updated notes</h1>')
 })
 
 test('官方目录、内置包和同版本安装后的名称及说明均支持中英', async () => {
@@ -1883,6 +1976,35 @@ test('内置定时任务的 UI 和真实代理包共用一条目录记录与启�
     })
   } finally {
     await session.release()
+  }
+})
+
+test('点击内置工具下载复用本机命令，拒绝未知和未装载的卡片，排队时可取消', async () => {
+  const f = await fixture(undefined, 'lite', [resolve('resources/skills/tool-lark-cli')])
+  await f.service.initialize()
+  const localToolId = '@velaros-ai/skill-tool-lark-cli'
+  for (const id of ['untrusted', '@velaros-ai/skill-tool-gh'])
+    await expect(
+      f.service.install({ localToolId: id, requestId: randomUUID() })
+    ).rejects.toMatchObject({ code: 'VALIDATION' })
+  const requestId = randomUUID()
+  const cancelled = f.service.install({ localToolId, requestId })
+  f.service.cancel(requestId)
+  await expect(cancelled).rejects.toMatchObject({ name: 'AbortError' })
+  const previous = process.env.PATH
+  try {
+    await writeFile(
+      join(f.root, process.platform === 'win32' ? 'lark-cli.exe' : 'lark-cli'),
+      'fake',
+      { mode: 0o755 }
+    )
+    process.env.PATH = f.root
+    await f.service.install({ localToolId, requestId: randomUUID() })
+    const cards = await withLocalTools(await f.service.catalog())
+    expect(cards.find((item) => item.id === localToolId)?.localTool?.available).toBe(true)
+  } finally {
+    if (previous === undefined) delete process.env.PATH
+    else process.env.PATH = previous
   }
 })
 

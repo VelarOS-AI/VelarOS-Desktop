@@ -1,4 +1,4 @@
-// 用途：验证真实能力卡片的详情、说明读取与卸载确认，失效选择和迟到回执不复活旧内容。
+// 用途：验证真实能力卡片的详情、说明读取与版本更新，失效选择和迟到回执不复活旧内容。
 import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -10,7 +10,7 @@ import { withRendererBrowser } from '../../../fixtures/rendererBrowser.mjs'
 
 import { boundaryModules, fixturePath } from './browserFixture.mjs'
 
-test('Feature cards open versioned details and keep uninstall consent tied to the current catalog', {
+test('Feature cards open versioned details without offering uninstall', {
   timeout: 60000,
 }, async () => {
   await withRendererBrowser(
@@ -53,17 +53,6 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
         const index = await next('list', () => proof('changed'))
         await complete(index, response)
       }
-      const dialog = page.getByRole('dialog', { name: 'Uninstall', exact: true })
-      const selectRemoval = async () => {
-        await page.getByRole('button', { name: 'Uninstall', exact: true }).click()
-        await dialog.waitFor({ state: 'visible' })
-        await dialog
-          .getByText(
-            /removes it from all members’ default plugins.*every chat, including queued messages/
-          )
-          .waitFor()
-      }
-
       const initial = await next('list', () => proof('mount'))
       await complete(initial, { catalog: 'installed' })
       const pick = () => page.getByRole('button', { name: 'Import folder' }).click()
@@ -274,54 +263,12 @@ test('Feature cards open versioned details and keep uninstall consent tied to th
       await page.keyboard.press('Escape')
       await details.waitFor({ state: 'hidden' })
       await publish({ catalog: 'installed' })
-      await selectRemoval()
-      assert.equal(await details.count(), 0, 'uninstall opens only the removal confirmation')
-      const removing = await next('remove', () =>
-        dialog.getByRole('button', { name: 'Uninstall', exact: true }).click()
-      )
-      assert.equal((await snapshot()).requests[removing].input, 'review')
-      await page.keyboard.press('Escape')
-      await dialog.waitFor({ state: 'hidden' })
-      assert.equal(
-        (await snapshot()).requests[removing].settled,
-        false,
-        'closing does not cancel an accepted uninstall request'
-      )
-      await publish({ catalog: 'absent' })
-      await complete(removing, { failure: 'Fixture collection failed after committed removal.' })
-      await dialog.waitFor({ state: 'hidden' })
-      await page.getByText('No plugins available', { exact: true }).waitFor()
-      assert.equal((await snapshot()).notices.length, 1, 'GC failure remains visible')
-
-      await publish({ catalog: 'installed' })
-      await page.getByRole('heading', { name: 'Review', exact: true }).waitFor()
-      assert.equal(await dialog.count(), 0, 'the same id reappearing does not revive old consent')
-      await selectRemoval()
-      await publish({ catalog: 'absent' })
-      await dialog.waitFor({ state: 'hidden' })
-      assert.equal(
-        (await snapshot()).requests.filter((request) => request.method === 'remove').length,
-        1
-      )
-      await publish({ catalog: 'installed' })
-      assert.equal(await dialog.count(), 0, 'external removal also clears the selection')
-
-      await selectRemoval()
+      const uninstall = page.getByRole('button', { name: 'Uninstall', exact: true })
+      assert.equal(await uninstall.count(), 0)
       await publish({ failure: 'Fixture catalog read failed.' })
-      assert.equal(
-        await dialog.isVisible(),
-        true,
-        'a failed read retains the known installed target'
-      )
-      assert.equal((await snapshot()).notices.length, 2)
+      assert.equal(await uninstall.count(), 0)
       await publish({ catalog: 'builtin' })
-      await dialog.waitFor({ state: 'hidden' })
-      await publish({ catalog: 'installed' })
-      assert.equal(
-        await dialog.count(),
-        0,
-        'becoming ineligible for removal clears latent selection'
-      )
+      assert.equal(await uninstall.count(), 0)
       await proof('unmount')
       assert.equal((await snapshot()).subscriptions, 0)
       assert.deepEqual((await snapshot()).unhandled, [])
@@ -359,6 +306,7 @@ test('中文能力库展示内置、导入和分发来源，待处理筛选可�
           {
             id: 'convert',
             name: 'MarkItDown',
+            enabled: true,
             distributionId: 'markitdown',
             description: '将文档、表格与演示文稿转换为 Markdown。',
             availableVersion: '1.1.0',
@@ -398,9 +346,64 @@ test('中文能力库展示内置、导入和分发来源，待处理筛选可�
       await page.getByRole('combobox', { name: '插件状态' }).click()
       await page.getByRole('option', { name: '待处理' }).click()
       assert.equal(await card.count(), 2)
-      await page.getByRole('button', { name: '更新“MarkItDown”', exact: true }).click()
+      if (directory)
+        await page
+          .locator('article[data-plugin-id="convert"]')
+          .screenshot({ path: resolve(directory, 'update.png') })
+      const update = page.getByRole('button', { name: '更新“MarkItDown”', exact: true })
+      assert.equal(await update.innerText(), '')
+      assert.equal(await update.locator('svg').count(), 1)
+      const hint = page.getByText('（可更新）', { exact: true })
+      assert.ok(
+        await hint.evaluate((element) => {
+          const label = element.parentElement
+          return (
+            label.textContent === '已安装（可更新）' &&
+            element.getBoundingClientRect().left > label.getBoundingClientRect().left &&
+            element.getBoundingClientRect().top < label.getBoundingClientRect().bottom &&
+            parseFloat(getComputedStyle(element).fontSize) <= 11
+          )
+        })
+      )
+      assert.ok(
+        await update.evaluate((button) => {
+          const footer = button.closest('footer')
+          const toggle = footer.querySelector('[role="switch"]').getBoundingClientRect()
+          return (
+            button.getBoundingClientRect().right <= toggle.left &&
+            Math.abs(footer.getBoundingClientRect().right - toggle.right) < 1
+          )
+        })
+      )
+      await update.hover()
+      await page.getByRole('tooltip').filter({ hasText: '可更新至 1.1.0' }).waitFor()
+      await update.click()
       const requests = await page.evaluate(() => window.featureRemovalProof.snapshot().requests)
       assert.equal(requests.at(-1).input.distributionId, 'markitdown')
+      assert.equal(requests.at(-1).input.updateVersion, '1.1.0')
+      await page.evaluate(
+        (index) => window.featureRemovalProof.complete(index, {}),
+        requests.length - 1
+      )
+      await page.waitForFunction(
+        () => window.featureRemovalProof.snapshot().requests.at(-1).method === 'list'
+      )
+      await page.evaluate(() => {
+        const proof = window.featureRemovalProof
+        proof.complete(proof.snapshot().requests.length - 1, {
+          features: [
+            {
+              id: 'convert',
+              name: 'MarkItDown',
+              version: '1.1.0',
+              distributionId: 'markitdown',
+              availableVersion: '1.1.0',
+            },
+          ],
+        })
+      })
+      await card.last().waitFor({ state: 'hidden' })
+      assert.equal(await page.getByRole('button', { name: /更新|卸载/ }).count(), 0)
       assert.deepEqual(errors, [])
     }
   )
@@ -602,15 +605,17 @@ test('目录、详情与安装操作跨语言保留同一能力身份', { timeou
         ['list', 'install', 'list', 'instructions']
       )
       await page.keyboard.press('Escape')
-      await page
-        .getByRole('article')
-        .filter({ has: page.getByRole('heading', { name: 'Sound atlas' }) })
-        .getByRole('button', { name: 'Uninstall' })
-        .click()
-      await page
-        .getByRole('dialog')
-        .getByText(/Sound atlas/)
-        .waitFor()
+      assert.equal(await page.getByRole('button', { name: 'Uninstall' }).count(), 0)
+      // 离线打开后恢复网络，切回窗口即可发现新发布的版本。
+      await call('distributionsRefreshed', false)
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+      const installed = { ...available, installed: true, enabled: false, generation }
+      await complete('list', { features: [installed, single] })
+      assert.equal((await call('snapshot')).distributionReads, 2)
+      await call('distributionsRefreshed', true)
+      await complete('list', { features: [{ ...installed, availableVersion: '1.2.0' }, single] })
+      await page.getByRole('button', { name: 'Update Sound atlas' }).waitFor()
+      assert.equal(await page.getByRole('switch').isChecked(), false)
       assert.deepEqual(errors, [])
     }
   )

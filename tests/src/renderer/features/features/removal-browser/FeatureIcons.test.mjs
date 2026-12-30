@@ -167,6 +167,46 @@ test('官方能力分别使用专属图标，安装后保持一致，导出位�
         await mkdir(directory, { recursive: true })
         await page.screenshot({ path: resolve(directory, 'features.png'), fullPage: true })
       }
+      const larkCard = page.locator('[data-plugin-id="@velaros-ai/skill-tool-lark-cli"]')
+      const download = larkCard.getByRole('button', { name: '下载并安装“Lark CLI”' })
+      await download.click()
+      await larkCard.locator('button[aria-busy="true"]:disabled').waitFor()
+      assert.equal(await gmailCard.getByRole('button', { name: /下载并安装/ }).isDisabled(), true)
+      const request = await page.evaluate(() => {
+        const proof = window.featureRemovalProof
+        const requests = proof.snapshot().requests
+        const index = requests.findIndex((r) => r.method === 'install' && !r.settled)
+        proof.complete(index, {})
+        return requests[index].input
+      })
+      assert.deepEqual(request, {
+        localToolId: '@velaros-ai/skill-tool-lark-cli',
+        requestId: request.requestId,
+        allowDependencyScripts: false,
+      })
+      assert.match(request.requestId, /^[a-f0-9-]{36}$/)
+      await publish(
+        commands.map((item) =>
+          item.id === request.localToolId
+            ? { ...item, localTool: { ...item.localTool, available: true } }
+            : item
+        )
+      )
+      await larkCard.getByText('已安装', { exact: true }).waitFor()
+      assert.equal(await download.count(), 0)
+      const gmailDownload = gmailCard.getByRole('button', { name: /下载并安装/ })
+      await gmailDownload.click()
+      await gmailCard.locator('button[aria-busy="true"]').waitFor()
+      await page.evaluate(() => {
+        const proof = window.featureRemovalProof
+        const index = proof
+          .snapshot()
+          .requests.findIndex((r) => r.method === 'install' && !r.settled)
+        proof.complete(index, { failure: 'Offline' })
+      })
+      await gmailDownload.waitFor()
+      assert.ok(await gmailDownload.isEnabled())
+      await gmailCard.getByText('未安装', { exact: true }).waitFor()
       await page.evaluate(() => window.featureRemovalProof.changed())
       await publish([
         ...catalog.map((item) => ({
@@ -194,6 +234,14 @@ test('官方能力分别使用专属图标，安装后保持一致，导出位�
       )
       assert.equal(pairs.length, catalog.length)
       assert.ok(pairs.every(Boolean))
+      const remove = page
+        .locator('article footer')
+        .getByRole('button', { name: '卸载', exact: true })
+      assert.equal(await remove.count(), 0)
+      if (directory)
+        await page
+          .locator('article[data-plugin-id="@velaros-ai/skill-browser"]')
+          .screenshot({ path: resolve(directory, 'installed-plugin.png') })
       assert.deepEqual(errors, [])
     }
   )

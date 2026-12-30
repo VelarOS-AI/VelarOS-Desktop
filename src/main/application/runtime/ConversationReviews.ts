@@ -31,7 +31,8 @@ function view(card: Card, session: ReviewSession): ChatReviewItem | undefined {
     return { kind: card.kind, scope: card.scope, statement: card.statement }
   if (!session.skillRoot) return
   const preview = renderSkillDraft(session.skillRoot, card.language, card.draft)
-  if (preview) return { kind: card.kind, detail: preview.message, saved: card.saved }
+  if (preview)
+    return { kind: card.kind, name: preview.draft.name, detail: preview.message, saved: card.saved }
 }
 
 /** 会话目录是唯一事实来源。卡片读写按会话串行，用户审批不持有模型或运行句柄。 */

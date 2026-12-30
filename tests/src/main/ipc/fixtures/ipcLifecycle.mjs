@@ -1255,7 +1255,6 @@ if (process.argv[2] === 'features') {
         abortSignal.addEventListener('abort', () => rejectInstall(new Error('cancelled')), { once: true })
       })
     },
-    remove: async () => {notifyChange(removed,true)},
     cancel: requestId => controllers.get(requestId)?.abort(),
   }
   const release = createFeatureIpc(registry).register()
@@ -1273,14 +1272,19 @@ if (process.argv[2] === 'features') {
   assert.equal((await install(event('https://evil.example'), request)).ok, false)
   assert.equal((await install(trusted, { ...request, path: '../outside' })).ok, false)
   assert.equal(installs, 0)
-  const cancelled = install(trusted, request)
+  const tool = { requestId: crypto.randomUUID(), localToolId: '@velaros-ai/skill-tool-lark-cli' }
+  for (const input of [{ ...tool, path: request.path }, { ...tool, localToolId: 'other' }, { ...tool, command: 'anything' }]) {
+    assert.equal((await install(trusted, input)).ok, false)
+  }
+  assert.equal(installs, 0)
+  const cancelled = install(trusted, tool)
   const pause = handlers.get(IpcChannel.Features_SetDownloadPaused)
-  const input = {requestId: request.requestId, paused: true}
+  const input = {requestId: tool.requestId, paused: true}
   assert.equal((await pause(event('https://evil.example'), input)).ok, false)
   assert.equal((await pause(trusted, {...input, paused:'yes'})).ok, false)
   assert.equal((await pause(trusted, input)).ok, true)
   assert.deepEqual(controls,[input])
-  await handlers.get(IpcChannel.Features_CancelInstall)(trusted, { requestId: request.requestId })
+  await handlers.get(IpcChannel.Features_CancelInstall)(trusted, { requestId: tool.requestId })
   assert.equal(signal.aborted, true)
   assert.equal((await cancelled).ok, false)
   assert.equal(changes.length, 0)
@@ -1288,7 +1292,8 @@ if (process.argv[2] === 'features') {
   complete()
   assert.equal((await success).ok, true)
   assert.equal(changes.length, 1)
-  assert.equal((await handlers.get(IpcChannel.Features_Remove)(trusted, { id: 'example' })).ok, true)
+  assert.equal(handlers.has('features:remove'), false)
+  notifyChange(removed, true)
   assert.deepEqual(changes,[[IpcChannel.Features_Changed,installed],[IpcChannel.Features_Changed,removed],[IpcChannel.People_Changed,undefined]])
   notifyChange(removed,false) // 只选在会话中的能力同样需要通知清理。
   assert.deepEqual(changes.slice(3),[[IpcChannel.Features_Changed,removed]])

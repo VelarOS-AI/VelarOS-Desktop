@@ -111,7 +111,6 @@ export enum IpcChannel {
   Features_Install = 'features:install',
   Features_SetDownloadPaused = 'features:set-download-paused',
   Features_CancelInstall = 'features:cancel-install',
-  Features_Remove = 'features:remove',
   Features_Changed = 'features:changed',
 
   // 本机应用授权

@@ -1,4 +1,4 @@
-import { environmentTools } from '@velaros-ai/host-runtime/EnvironmentManager'
+import { EnvironmentManager, environmentTools } from '@velaros-ai/host-runtime/EnvironmentManager'
 import { dirname, join, resolve } from 'node:path'
 
 import type {
@@ -30,7 +30,8 @@ import {
   ScheduledTaskCapability,
   ScheduledTaskFeatureId,
 } from '../../domain/rules/ScheduledTaskCapability'
-import { commonToolId, toolCommand } from '../../domain/rules/CommonTools'
+import { userFacingError } from '@shared/UserFacingError'
+import { commonToolId, commonTools, toolCommand } from '../../domain/rules/CommonTools'
 import { BuiltinDesktopFeatures } from '../../domain/rules/BuiltinDesktopFeatures'
 import { PluginLimits } from '../../domain/rules/PluginRules'
 import type { FeatureActivationPreferences } from '../../infrastructure/storage/FeatureActivationPreferences'
@@ -668,10 +669,11 @@ export class FeatureService {
     if (this.disposed) throw new AppError('CLOSED', 'Feature service is closed')
     if (this.pending.has(request.requestId))
       throw new AppError('CONFLICT', 'Feature installation is already running')
-    const task = new FeatureInstallTask(request.requestId)
+    const task = new FeatureInstallTask(request.requestId, request.updateVersion)
     this.pending.set(request.requestId, task)
     try {
       await this.mutate(async () => {
+        if (request.localToolId) return this.installLocalTool(request.localToolId, task.signal)
         if (request.codexDirectory)
           await this.installSource(
             { directory: request.codexDirectory, allowDependencyScripts: false },
@@ -715,6 +717,31 @@ export class FeatureService {
     } finally {
       this.mutations.delete(pending)
     }
+  }
+
+  private async installLocalTool(id: string, signal: AbortSignal): Promise<void> {
+    signal.throwIfAborted()
+    const command = commonTools.get(id)?.commands[0]
+    if (
+      !command ||
+      !(await this.readCatalog()).features.some(
+        (item) => item.id === id && item.builtin && item.installed
+      )
+    )
+      throw new AppError('VALIDATION', 'Unknown built-in tool')
+    // 点击下载只授权这一张内置卡片。沿用宿主的发行包校验，不接受页面传入的命令、URL 或安装脚本。
+    const installer = new EnvironmentManager({
+      model: false,
+      signal,
+      language: 'zh',
+      allowed: (tool) => tool === command && !this.disposed,
+      approve: async () => true,
+    })
+    const result = await installer.prepare(command, 'Install selected plugin tool', signal)
+    if (result.status !== 'available' && result.status !== 'installed')
+      throw userFacingError('UNAVAILABLE', 'Could not install the selected tool', {
+        key: 'settings.featureToolInstallFailed',
+      })
   }
 
   private async installDistribution(

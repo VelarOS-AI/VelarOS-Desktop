@@ -243,7 +243,6 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Features_SetDownloadPaused, { requestId, paused }),
     cancelFeatureInstall: (requestId) =>
       invokeIpc(IpcChannel.Features_CancelInstall, { requestId }),
-    removeFeature: (id) => invokeIpc(IpcChannel.Features_Remove, { id }),
     onFeaturesChanged: (listener) => onIpc(IpcChannel.Features_Changed, listener),
     listCapabilityPermissions: () => invokeIpc(IpcChannel.System_ListCapabilityPermissions),
     requestCapabilityPermission: (id) =>

@@ -34,6 +34,7 @@ export class FeatureDistributions {
   private published: DistributionIndex = { plugins: {}, authorFeatures: {} }
   private readonly active = new Map<string, DesktopFeatureInstallProgress>()
   private readonly listeners = new Set<ProgressListener>()
+  private bundled?: DistributionIndex['plugins']
   private refreshing?: Promise<void>
   private requested = 0
   private applied = 0
@@ -70,11 +71,17 @@ export class FeatureDistributions {
   ): string {
     const release =
       this.published.plugins[manifest.id] ?? this.published.authorFeatures[manifest.id]
-    const available = release?.platforms[this.platform] ? release.version : manifest.version
-    return installedVersion &&
-      featureManifestSdk.satisfiesVersion(installedVersion, `>${available}`)
-      ? installedVersion
-      : available
+    // 目录描述本身不含可安装的归档。只用当前平台的已发布文件和完整介质提示升级。
+    const seed = (this.bundled ??= this.store.seeds())[manifest.id]
+    let available = installedVersion
+    for (const candidate of [seed, release]) {
+      if (
+        candidate?.platforms[this.platform] &&
+        (!available || featureManifestSdk.satisfiesVersion(candidate.version, `>${available}`))
+      )
+        available = candidate.version
+    }
+    return available ?? manifest.version
   }
 
   public authorCatalog() {
@@ -100,7 +107,8 @@ export class FeatureDistributions {
     installedVersion: LooseOptional<string>,
     seedOnly: boolean,
     signal: AbortSignal,
-    onRemote?: () => void
+    onRemote?: () => void,
+    updateVersion?: string
   ): Promise<FeatureRelease> {
     const manifest = this.store.catalog().find((item) => item.id === id)
     const author = AuthorDistributionId.safeParse(id).success
@@ -111,7 +119,8 @@ export class FeatureDistributions {
     const useLocal =
       !!local?.platforms[this.platform] &&
       (seedOnly ||
-        (!installedVersion &&
+        ((!installedVersion ||
+          featureManifestSdk.satisfiesVersion(local.version, `>${installedVersion}`)) &&
           !(
             cached?.platforms[this.platform] &&
             featureManifestSdk.satisfiesVersion(cached.version, `>${local.version}`)
@@ -123,6 +132,16 @@ export class FeatureDistributions {
     const remote = useLocal ? undefined : await this.readPublished(signal)
     const entry = remote ? (author ? remote.authorFeatures[id] : remote.plugins[id]) : local
     const target = entry?.platforms[this.platform]
+    if (
+      updateVersion &&
+      (!installedVersion ||
+        !target ||
+        entry?.version !== updateVersion ||
+        !featureManifestSdk.satisfiesVersion(updateVersion, `>${installedVersion}`))
+    )
+      throw userFacingError('CONFLICT', 'Selected plugin update is no longer available', {
+        key: 'settings.featureVersionChanged',
+      })
     if (!target || !entry)
       throw userFacingError('UNAVAILABLE', 'Feature archive is not published for this platform', {
         key: 'settings.featureReleaseUnavailable',
@@ -177,8 +196,13 @@ export class FeatureDistributions {
     try {
       signal.throwIfAborted()
       // 等待远端清单时即可暂停，离线包仍直接进入校验。
-      const release = await this.resolveRelease(id, installedVersion, seedOnly, signal, () =>
-        task?.beginDownload(report)
+      const release = await this.resolveRelease(
+        id,
+        installedVersion,
+        seedOnly,
+        signal,
+        () => task?.beginDownload(report),
+        task?.updateVersion
       )
       const { target, baseUrl, version } = release
       if (

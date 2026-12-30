@@ -393,7 +393,6 @@ export type IpcRequestContracts = {
     Result<void>
   >
   [IpcChannel.Features_CancelInstall]: IpcRequestContract<{ requestId: string }, Result<void>>
-  [IpcChannel.Features_Remove]: IpcRequestContract<{ id: string }, Result<void>>
   [IpcChannel.System_ListCapabilityPermissions]: IpcRequestContract<
     void,
     Result<readonly PluginPermissionStatus[]>

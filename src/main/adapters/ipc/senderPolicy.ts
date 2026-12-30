@@ -77,7 +77,6 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.Features_Install,
   IpcChannel.Features_SetDownloadPaused,
   IpcChannel.Features_CancelInstall,
-  IpcChannel.Features_Remove,
   IpcChannel.System_ListCapabilityPermissions,
   IpcChannel.System_RequestCapabilityPermission,
   IpcChannel.Memory_ListEntries,

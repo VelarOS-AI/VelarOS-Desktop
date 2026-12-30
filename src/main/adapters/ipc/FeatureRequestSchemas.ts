@@ -5,6 +5,8 @@ import { FeatureActionTextLimit } from '@velaros/ipc/feature-actions'
 import { FeatureContributionPoints } from '@velaros/ipc/feature-contract'
 import { z } from 'zod'
 
+import { FeatureVersion } from '../../domain/rules/FeatureRules'
+import { commonTools } from '../../domain/rules/CommonTools'
 import { EmptyArgsSchema, single } from './schemaPrimitives'
 import type { IpcRequestArgsSchema } from './types'
 
@@ -37,12 +39,20 @@ export const FeatureIpcRequestArgSchemas = {
         path: z.string().min(1).max(4096).refine(isAbsolute).optional(),
         codexDirectory: z.string().min(1).max(4096).refine(isAbsolute).optional(),
         distributionId: Id.optional(),
+        updateVersion: FeatureVersion.optional(),
+        localToolId: Id.refine((id) => commonTools.has(id)).optional(),
         allowDependencyScripts: z.boolean().optional(),
       })
       .strict()
       .refine(
+        (value) => !value.updateVersion || !!value.distributionId,
+        'Only distributions support updates'
+      )
+      .refine(
         (value) =>
-          [value.path, value.codexDirectory, value.distributionId].filter(Boolean).length === 1,
+          [value.path, value.codexDirectory, value.distributionId, value.localToolId].filter(
+            Boolean
+          ).length === 1,
         'Choose exactly one Feature source'
       )
   ),
@@ -50,5 +60,4 @@ export const FeatureIpcRequestArgSchemas = {
     z.strictObject({ requestId: z.uuid(), paused: z.boolean() })
   ),
   [IpcChannel.Features_CancelInstall]: single(z.object({ requestId: z.string().uuid() }).strict()),
-  [IpcChannel.Features_Remove]: single(z.object({ id: Id }).strict()),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

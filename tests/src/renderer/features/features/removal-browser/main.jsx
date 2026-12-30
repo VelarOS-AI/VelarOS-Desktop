@@ -1,4 +1,4 @@
-// 用途：真实能力设置 Section、hooks 与共享对话框；仅控制 Main 目录/卸载回执和通知出口。
+// 用途：真实能力设置 Section、hooks 与共享对话框；仅控制 Main 目录/安装回执和通知出口。
 import './fixture.css'
 import '@velaros-ai/ui/styles/tokens/theme-light.css'
 

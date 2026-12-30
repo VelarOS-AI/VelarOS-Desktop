@@ -66,7 +66,8 @@ export function composeDesktopInstructionManifest(
       id: 'desktop.execution.card-title',
       audience,
       enabledReason: 'Desktop renders the first code comment as the execution card title',
-      text: '代码首行注释可作为执行卡片标题。',
+      enabled: audience !== 'auxiliary',
+      text: `每段执行脚本（包括单行命令）必须用首行注释写执行卡片标题，用${language}简述具体动作和对象。Bash、Python 用 #，Node 用 //，下一行开始执行。${audience === 'main' ? '开场回复和执行标题分开写，首次调用前先用正文回复用户，后续不逐步播报。' : ''}`,
     }),
     block({
       id: 'desktop.tool-setup',
@@ -75,7 +76,7 @@ export function composeDesktopInstructionManifest(
       enabledReason: 'Environment is managed by the task scheduler',
       text:
         audience === 'main'
-          ? '优先复用已有工具。缺少命令或解释器时，可通过 velaros:feature-center 的 requestTool({command, reason}) 申请准备环境。由宿主下载安装，尊重拒绝。'
+          ? '优先复用已有工具。缺少命令或解释器时，通过 velaros:feature-center 的 requestTool({command, reason}) 申请安装，或使用已有替代方案。由宿主下载安装，不自行绕过审批，尊重拒绝。'
           : '复用已有工具和准备好的路径，缺少时告知主任务。',
     }),
     block({
@@ -83,7 +84,7 @@ export function composeDesktopInstructionManifest(
       audience,
       enabled: audience === 'main',
       enabledReason: 'Desktop labels each child task card and tab with its dispatch title',
-      text: `调用 velaros:agents 的 start 或 resume 时，建议用${language}填写简短的 title，方便用户识别子任务。完整要求写入 task 或 input。`,
+      text: `调用 velaros:agents 的 start 或 resume 时，必须传 title，用${language}简短概括子任务的动作和对象。完整要求写入 task 或 input。`,
     }),
     block({
       id: 'desktop.mode.goal',

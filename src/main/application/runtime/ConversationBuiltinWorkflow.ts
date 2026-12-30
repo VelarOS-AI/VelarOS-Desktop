@@ -55,8 +55,8 @@ export function createConversationBuiltinWorkflow(): WorkflowProvider {
           : 'The user must pick between options, or only they hold missing information',
         use: { module: 'velaros:interaction', operation: 'ask' },
         guidance: zh
-          ? '用 ask 收集回答。有明确选项时可列出供用户选择。'
-          : 'Use ask to collect the answer. Include selectable choices when useful.',
+          ? '用 ask 收集回答，有明确选项时提供可点击的选项。'
+          : 'Use ask to collect the answer. Provide selectable choices when the options are known.',
       },
       {
         id: 'desktop.interaction/confirm',

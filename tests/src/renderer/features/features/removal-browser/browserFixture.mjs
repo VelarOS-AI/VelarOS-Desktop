@@ -17,7 +17,6 @@ export const boundaryModules = {
       listFeatures: () => window.featureRemovalProof.request('list'),
       readFeatureInstructions: selection => window.featureRemovalProof.request('instructions', selection),
       onFeaturesChanged: listener => window.featureRemovalProof.subscribe(listener),
-      removeFeature: id => window.featureRemovalProof.request('remove', id),
     } };
   `,
   '@/runtime/account/CloudAccountContext': `

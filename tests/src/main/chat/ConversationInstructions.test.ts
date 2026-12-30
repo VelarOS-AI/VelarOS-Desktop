@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { createConversationBuiltinWorkflow } from '@main/application/runtime/ConversationBuiltinWorkflow'
 import {
   buildHostInstructionManifest,
   buildHostInstructions,
@@ -16,12 +17,13 @@ void test('Desktop 只保留产品规则，不重复注入 Platform 默认执行
   }
 })
 
-void test('主任务派发和续做时建议提供符合界面语言的标题', () => {
+void test('主任务派发和续做时都要求提供符合界面语言的标题', () => {
   for (const locale of ['zh-CN', 'en-US'] as const) {
     const instructions = buildHostInstructions({ locale })
-    assert.match(instructions, /velaros:agents 的 start 或 resume 时，建议.*title/)
-    assert.doesNotMatch(instructions, /必须传 title/)
-    assert.ok(instructions.includes(locale === 'zh-CN' ? '用简体中文填写' : '用English填写'))
+    assert.match(instructions, /velaros:agents 的 start 或 resume 时，必须传 title/)
+    assert.ok(
+      instructions.includes(locale === 'zh-CN' ? '用简体中文简短概括' : '用English简短概括')
+    )
     assert.match(instructions, /完整要求写入 task 或 input/)
     for (const audience of ['worker', 'auxiliary'] as const)
       assert.doesNotMatch(buildHostInstructions({ locale }, audience), /velaros:agents/)
@@ -60,6 +62,25 @@ void test('显式启用计划模式时只有主任务收到可见计划指令', 
     assert.doesNotMatch(buildHostInstructions(options, audience), /当前启用计划模式/)
 })
 
+void test('用户有明确选择时提供可点击选项，授权仍通过独立确认操作', async () => {
+  const workflow = createConversationBuiltinWorkflow()
+  for (const language of ['zh', 'en'] as const) {
+    const branches = await workflow(
+      { sessionId: 'choice', audience: 'main', language },
+      new AbortController().signal
+    )
+    const ask = branches.find((branch) => branch.id === 'desktop.interaction/ask')
+    assert.match(
+      ask?.guidance ?? '',
+      language === 'zh'
+        ? /有明确选项时提供可点击的选项/
+        : /Provide selectable choices when the options are known/
+    )
+    const confirm = branches.find((branch) => branch.id === 'desktop.interaction/confirm')
+    assert.deepEqual(confirm?.use, { module: 'velaros:interaction', operation: 'confirm' })
+  }
+})
+
 void test('worker manifest records the worker audience', () => {
   const manifest = buildHostInstructionManifest({ locale: 'zh-CN' }, 'worker')
   assert.ok(manifest.blocks.every((block) => block.audience === 'worker'))
@@ -78,8 +99,13 @@ void test('model text contains only enabled rule bodies, not audit metadata', ()
     )
     assert.doesNotMatch(manifest.text, /<!--|enabledReason=|revision=|source=|### desktop\./)
     assert.doesNotMatch(manifest.text, /最小充分检查|必要检查通过即收尾/)
-    assert.match(manifest.text, /首行注释可作为执行卡片标题/)
-    assert.doesNotMatch(manifest.text, /30 字内|Python 用 #|Node 用 \/\//)
+    assert.match(manifest.text, /每段执行脚本.*必须用首行注释.*执行卡片标题.*具体动作和对象/)
+    assert.match(manifest.text, /Bash、Python 用 #，Node 用 \/\//)
+    assert.equal(
+      manifest.text.includes('首次调用前先用正文回复用户，后续不逐步播报'),
+      audience === 'main'
+    )
+    assert.doesNotMatch(manifest.text, /首行注释可作为|30 字内/)
   }
 })
 

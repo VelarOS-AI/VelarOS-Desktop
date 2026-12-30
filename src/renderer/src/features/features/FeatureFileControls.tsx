@@ -79,12 +79,14 @@ const transfers = {
 export function FeatureTransferButton({
   name,
   action,
+  updateVersion,
   disabled,
   pending,
   onClick,
 }: {
   name: string
   action: keyof typeof transfers
+  updateVersion?: string
   disabled: boolean
   pending?: DesktopFeatureInstallProgress['phase']
   onClick(): void
@@ -100,8 +102,10 @@ export function FeatureTransferButton({
             : 'settings.featureInstalling'
       )
     : t(key, { name })
+  const tooltip =
+    !pending && updateVersion ? t('settings.featureUpdateReady', { version: updateVersion }) : label
   return (
-    <BubbleTooltip content={label}>
+    <BubbleTooltip content={tooltip}>
       <Button
         className={styles.cardControl}
         size="icon-sm"

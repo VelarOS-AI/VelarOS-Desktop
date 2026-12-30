@@ -6065,6 +6065,11 @@ test('Desktop project image host delivers file bytes to the next model frame', a
         ),
         'The script must observe VALIDATION for the corrupted PNG'
       )
+      const previews = f.events.filter((event) => event.kind === 'conversation-media')
+      assert.equal(previews.length, 1, 'The valid image must also reach the chat')
+      assert.equal(previews[0].payload.block.origin, 'tool')
+      assert.equal(previews[0].payload.block.status, 'ready')
+      assert.match(previews[0].payload.block.src, /^velaros-media:\/\/generated\//)
       assert.equal(f.frames.length, 2)
       assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
     })

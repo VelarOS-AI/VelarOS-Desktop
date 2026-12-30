@@ -349,7 +349,6 @@ interface RendererIpcMethodTable {
   installFeature: (request: FeatureInstallRequest) => Promise<Result<void>>
   setFeatureDownloadPaused: (requestId: string, paused: boolean) => Promise<Result<void>>
   cancelFeatureInstall: (requestId: string) => Promise<Result<void>>
-  removeFeature: (id: string) => Promise<Result<void>>
   onFeaturesChanged: (
     cb: (change: IpcEventPayload<IpcChannel.Features_Changed>) => void
   ) => () => void
@@ -620,7 +619,6 @@ export interface RendererIpcApi {
     | 'installFeature'
     | 'setFeatureDownloadPaused'
     | 'cancelFeatureInstall'
-    | 'removeFeature'
     | 'onFeaturesChanged'
     | 'listCapabilityPermissions'
     | 'requestCapabilityPermission'

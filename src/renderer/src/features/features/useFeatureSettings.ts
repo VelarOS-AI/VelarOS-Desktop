@@ -15,7 +15,7 @@ import { featureCatalogStore } from './featureCatalogStore'
 import { useFeatureInstallProgress } from './useFeatureInstallProgress'
 import { useLocalizedFeatureCatalog } from './useLocalizedFeatureCatalog'
 
-/** 导入、分发安装与卸载经过同一服务，重复点击不会并发发布。 */
+/** 导入、安装与更新经过同一服务，重复点击不会并发发布。 */
 export function useFeatureSettings(revealReference?: (id: string) => void) {
   const catalog = useLocalizedFeatureCatalog()
   const progressById = useFeatureInstallProgress()
@@ -39,20 +39,28 @@ export function useFeatureSettings(revealReference?: (id: string) => void) {
     useRef<Nullable<ReturnType<typeof rendererIpc.settings.refreshFeatureDistributions>>>(null)
   useEffect(() => {
     let active = true
-    refreshDistributions.current ??= rendererIpc.settings.refreshFeatureDistributions()
-    void refreshDistributions.current
-      .then((result) => {
-        if (active && result.ok) return catalog.refresh()
-      })
-      .catch(() => Log.tag('FeatureSettings').debug('分发目录刷新不可用，继续使用本机目录'))
+    const checkForUpdates = () => {
+      const request = (refreshDistributions.current ??=
+        rendererIpc.settings.refreshFeatureDistributions())
+      void request
+        .then((result) => {
+          if (active && result.ok) return catalog.refresh()
+        })
+        .catch(() => Log.tag('FeatureSettings').debug('分发目录刷新不可用，继续使用本机目录'))
+        .finally(() => {
+          if (refreshDistributions.current === request) refreshDistributions.current = null
+        })
+    }
+    checkForUpdates()
+    const recheck = () => {
+      void catalog.refresh()
+      if (!refreshDistributions.current) checkForUpdates()
+    }
+    window.addEventListener('focus', recheck)
     return () => {
       active = false
+      window.removeEventListener('focus', recheck)
     }
-  }, [catalog.refresh])
-  useEffect(() => {
-    const recheck = () => void catalog.refresh()
-    window.addEventListener('focus', recheck)
-    return () => window.removeEventListener('focus', recheck)
   }, [catalog.refresh])
   const [busy, setBusy] = useState(false)
   const [installation, setInstallation] = useState<FeatureInstallRequest>()
@@ -91,8 +99,11 @@ export function useFeatureSettings(revealReference?: (id: string) => void) {
       !result.ok && request.path && result.error.code === 'UNAVAILABLE'
         ? result.error.context?.featureReference
         : undefined
+    if (!result.ok && request.updateVersion && result.error.code === 'CONFLICT')
+      await catalog.refresh()
     if (reference === undefined) Result.unwrap(result)
-    if (unmounted.current) return
+    // 工具安装不替换插件代次，切换设置页后仍要刷新共享目录中的命令状态。
+    if (unmounted.current && !request.localToolId) return
     await catalog.refresh()
     if (reference === undefined || unmounted.current) return
     const { features, status } = featureCatalogStore.getSnapshot()
@@ -137,7 +148,6 @@ export function useFeatureSettings(revealReference?: (id: string) => void) {
       run(async () => Result.unwrap(await rendererIpc.settings.exportFeature(selection))),
     setEnabled: (id: string, enabled: boolean) =>
       run(() => refreshAfter(rendererIpc.settings.setFeatureEnabled(id, enabled))),
-    remove: (id: string) => run(() => refreshAfter(rendererIpc.settings.removeFeature(id))),
     setDownloadPaused: async (requestId: string, paused: boolean): Promise<void> => {
       try {
         Result.unwrap(await rendererIpc.settings.setFeatureDownloadPaused(requestId, paused))

@@ -54,6 +54,10 @@ export interface FeatureInstallRequest {
   requestId: string
   path?: string
   codexDirectory?: string
+  /** 内置工具卡片标识，命令和发行来源由主进程决定。 */
+  localToolId?: string
   distributionId?: string
+  /** 点击更新时卡片展示的目标版本。 */
+  updateVersion?: string
   allowDependencyScripts?: boolean
 }

@@ -13,7 +13,10 @@ export class FeatureInstallTask {
   private resume?: PromiseWithResolvers<void>
   private report?: (phase: 'downloading' | 'paused') => void
 
-  public constructor(public readonly requestId: string) {
+  public constructor(
+    public readonly requestId: string,
+    public readonly updateVersion?: string
+  ) {
     this.startTimer()
   }
 

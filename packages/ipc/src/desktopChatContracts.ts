@@ -103,7 +103,7 @@ export interface ChatHookSendTaskEvent {
 
 /** 后台复盘只向当前会话的视图提供技能草稿与已保存的记忆，不进入消息历史。 */
 export type ChatReviewItem =
-  | { kind: 'skill'; detail: string; saved: boolean }
+  | { kind: 'skill'; name: string; detail: string; saved: boolean }
   | { kind: 'memory'; scope: 'user' | 'person' | 'project'; statement: string }
 export interface ChatReview {
   inputId: string

@@ -19,7 +19,8 @@
 .filters button,
 .heading,
 .footer,
-.status span {
+.controls,
+.status > span {
   @apply flex min-w-0 items-center;
 }
 .statusLabel {
@@ -108,10 +109,11 @@
   @apply mt-auto min-h-7 flex-wrap justify-end gap-1;
 }
 .status {
-  @apply min-w-0 grow basis-20 text-xs text-muted-foreground;
+  @apply min-w-0 grow basis-auto text-xs text-muted-foreground;
   overflow-wrap: normal;
 }
-.status span {
+.controls,
+.status > span {
   @apply gap-1;
 }
 .status svg {
@@ -126,6 +128,12 @@
 }
 .cardAction {
   @apply absolute inset-0 cursor-pointer rounded-[inherit];
+}
+.installedLabel {
+  @apply whitespace-nowrap;
+}
+.updateHint {
+  @apply text-[11px];
 }
 .cardControl {
   @apply relative z-10 h-7 px-2 text-xs;
