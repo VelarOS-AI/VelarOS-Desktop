@@ -3212,8 +3212,8 @@ test('Desktop locale reaches Platform instructions and updates on the next submi
     JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment.cwd,
     f.workspace
   )
-  assert.match(f.frames[0].protocol, /当前帧标记/)
-  assert.doesNotMatch(f.frames[0].compiledPrompt, /当前帧标记：@@s/)
+  assert.match(f.frames[0].protocol, /(?:当前帧标记|Current frame marker)/)
+  assert.doesNotMatch(f.frames[0].compiledPrompt, /(?:当前帧标记：|Current frame marker: )@@s/)
   assert.doesNotMatch(f.frames[0].instructions, /user-body-one/)
   assert.doesNotMatch(f.frames[0].instructions, /当前启用目标模式/)
   const normal = port.submit({ ...request(f.workspace, 'user-body-two'), locale: 'zh-CN' })
@@ -6955,6 +6955,7 @@ test('scheduled task trial exposes live and archived turns through the main runt
 
 test('automatic local preferences work with an explicitly selected model and stay with the active identity', async (t) => {
   const reviews = []
+  const openings = []
   const background = Promise.withResolvers()
   const f = await fixture(
     t,
@@ -6968,18 +6969,53 @@ test('automatic local preferences work with an explicitly selected model and sta
         limits: { contextTokens: 32768, inputTokens: 24000, outputTokens: 2048 },
         estimate: async () => ({ tokens: 500, precision: 'exact', basis: 'fixture' }),
         async *stream(input) {
-          if (
-            input.materials.some((item) => item.origin === 'work-brief') &&
-            JSON.parse(input.compiledPrompt).memory
-          ) {
-            reviews.push(input)
+          const work = input.materials.some((item) => item.origin === 'work-brief')
+            ? JSON.parse(input.compiledPrompt)
+            : undefined
+          let memory = null
+          if (work?.memory) {
+            reviews.push(work)
             if (reviews.length === 1) await background.promise
+            const scope = work.memory.scopes[0]
+            const statement = work.request.match(/我平时写周报[^。]+|照片按年份分组/)?.[0]
+            if (statement)
+              memory = {
+                scope,
+                statement,
+                topic: statement.includes('周报') ? '周报' : '照片年份分组',
+              }
+          }
+          let memories
+          if (input.materials.some((item) => item.origin === 'task-decision')) {
+            const opening = JSON.parse(input.compiledPrompt)
+            openings.push(opening)
+            const match = opening.task.includes('图片')
+              ? '照片'
+              : opening.task.includes('周报')
+                ? '周报'
+                : opening.task.includes('日志')
+                  ? '中文'
+                  : undefined
+            const index = opening.memories?.findIndex((item) => match && item.text.includes(match))
+            if (index >= 0) {
+              const sources = [index]
+              let summary =
+                match === '照片'
+                  ? '用户习惯按年归档图片。'
+                  : match === '中文'
+                    ? '用户偏好中文答复。'
+                    : '用户的周报通常先写' + opening.memories[index].text.slice(-2) + '。'
+              const language = opening.memories.findIndex((item) => item.text.includes('中文'))
+              if (match === '照片' && language >= 0) {
+                sources.push(language)
+                summary = '用户习惯按年归档图片，并偏好中文答复。'
+              }
+              memories = { sources, summary }
+            }
           }
           yield {
             type: 'text',
-            text: input.materials.some((item) => item.origin === 'work-brief')
-              ? reviewReply({ memory: 'weekly-report' })
-              : '{"action":"delegate"}',
+            text: work ? reviewReply({ memory }) : JSON.stringify({ action: 'delegate', memories }),
           }
           yield { type: 'finish', reason: 'stop' }
         },
@@ -7015,7 +7051,7 @@ test('automatic local preferences work with an explicitly selected model and sta
     ['user', null, '我平时写周报习惯先列风险'],
     ['person', ConversationFixturePerson.id, '我平时写周报习惯先列进展'],
   ]) {
-    await run('learn-' + kind, personId, text)
+    await run('learn-' + kind, personId, '帮我汇总当前进度。\n' + text + '。')
     if (kind === 'user') {
       await until(() => reviews.length === 1)
       assert.deepEqual(await f.runtime.reviews.read('learn-user'), [])
@@ -7027,7 +7063,7 @@ test('automatic local preferences work with an explicitly selected model and sta
     const view = JSON.parse(f.frames.at(-1).materials.find((m) => m.origin === 'runtime-view').text)
     assert.deepEqual(
       view.partitions.runtime.recalledMemory.map((m) => [m.id, m.text]),
-      [[kind + ':auto-rule-weekly-report', text]]
+      [['summary', '用户的周报通常先写' + text.slice(-2) + '。']]
     )
     const sessionId = 'learn-' + kind
     const restored = createConversationRuntime(f.options)
@@ -7045,7 +7081,53 @@ test('automatic local preferences work with an explicitly selected model and sta
     assert.deepEqual(await f.runtime.reviews.read(sessionId), [])
     assert.equal((await memory.listEntries({ personId })).records.length, 0)
   }
-  assert.equal(reviews.length, 2)
+  const preference = '照片按年份分组'
+  await run('learn-album', null, '帮我整理相册，' + preference + '。')
+  await until(
+    async () => (await memory.listEntries({ personId: null })).records[0]?.content === preference
+  )
+  assert.deepEqual(reviews.at(-1).memory, { scopes: ['user', 'project'] })
+  assert.deepEqual(reviews.find((r) => r.request.includes('先列进展')).memory, {
+    scopes: ['person'],
+  })
+  const beforeRecall = openings.length
+  await run('recall-album', null, '帮我归档去年拍的图片')
+  assert.equal(openings.length, beforeRecall + 1)
+  assert.deepEqual(openings.at(-1).memories, [{ scope: 'user', text: preference }])
+  const album = JSON.parse(f.frames.at(-1).materials.find((m) => m.origin === 'runtime-view').text)
+  assert.deepEqual(
+    album.partitions.runtime.recalledMemory.map((m) => m.text),
+    ['用户习惯按年归档图片。']
+  )
+  const local = await memory.forRun()(null)
+  const content = '回复默认使用中文'
+  await local.remember({ type: 'user', content })
+  await run('recall-manual', null, '帮我查看日志')
+  const view = JSON.parse(f.frames.at(-1).materials.find((m) => m.origin === 'runtime-view').text)
+  assert.deepEqual(
+    view.partitions.runtime.recalledMemory.map((m) => m.text),
+    ['用户偏好中文答复。']
+  )
+  const start = openings.length
+  await run('recall-combined', null, '帮我归档今年拍的图片')
+  assert.equal(openings.length, start + 1)
+  const combined = JSON.parse(
+    f.frames.at(-1).materials.find((m) => m.origin === 'runtime-view').text
+  )
+  assert.deepEqual(
+    combined.partitions.runtime.recalledMemory.map((m) => m.text),
+    ['用户习惯按年归档图片，并偏好中文答复。']
+  )
+  await until(() => reviews.some((r) => r.request === '帮我查看日志'))
+  await run('recall-none', null, '照片这个词怎么翻译？')
+  const skipped = JSON.parse(
+    f.frames.at(-1).materials.find((m) => m.origin === 'runtime-view').text
+  )
+  assert.equal(skipped.partitions.runtime.recalledMemory, undefined)
+  const previous = openings.length
+  await run('recall-none', null, '继续解释', 'follow-up')
+  assert.equal(openings.length, previous)
+  assert.ok(reviews.some((r) => r.request === '写一份周报'))
   assert.equal(f.frames.filter((m) => m.background === 'memory').length, 0)
 })
 

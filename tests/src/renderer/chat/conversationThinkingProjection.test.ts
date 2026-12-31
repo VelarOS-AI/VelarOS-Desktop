@@ -7,6 +7,12 @@ import {
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import {
+  applyOptimisticUserMessageToSession,
+  applySendStartToSession,
+} from '@/hooks/chat/state/session/chatExecutionActions'
+import { applyStreamStateToSession } from '@/hooks/chat/state/stream/chatStreamRuntimeState'
+import { projectConversationRuntimeForUi } from '@/runtime/conversation/projectProductConversationForUi'
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
 
@@ -90,6 +96,31 @@ void test('malformed thinking notices cannot modify conversation messages', () =
       applyNoticeToSession(session, { type: 'notice', kind: ConversationThinkingNotice, payload }),
       session
     )
+})
+
+void test('the centered opening indicator spans optimistic send, preflight and handoff without flashing main progress', () => {
+  let session = applyOptimisticUserMessageToSession(createSession(), {
+    id: 'opening',
+    role: 'user',
+    timestamp: 1,
+    blocks: [{ type: 'text', text: '整理图片' }],
+  })
+  const activity = () => projectConversationRuntimeForUi(session.runtime).taskActivity
+  assert.equal(activity(), 'orient')
+  session = applySendStartToSession(session, '整理图片')
+  assert.equal(activity(), 'orient')
+  session = applyStreamStateToSession(session, { kind: 'phase', teamPhase: 'preparing' }).session
+  assert.equal(activity(), 'orient')
+  for (const state of ['orient', 'preparing-tools', null]) {
+    session = applyNoticeToSession(session, {
+      type: 'notice',
+      kind: ConversationActivityNotice,
+      payload: { activity: state },
+    })
+    assert.equal(activity(), state ?? 'orient')
+  }
+  session = applyStreamStateToSession(session, { kind: 'turn-start', turn: 1 }).session
+  assert.equal(activity(), null)
 })
 
 void test('task activity stays local to the live session and never creates a transcript entry', () => {

@@ -1299,20 +1299,16 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         memoryProject && !memoryActivation?.aborted
           ? this.projectMemory(memoryProject, memoryActivation)
           : undefined
-      // 成员只能积累自己的协作约定，不自动写入共享项目。无明确归属时不启动助手。
+      // 此处只绑定本轮的授权范围，是否值得保存交给同一次后台复盘。
+      const sharedProject = person ? undefined : projectMemory
       const target =
-        configuration.allowAutomaticMemory?.() &&
-        !request.hookSubmission &&
-        !input.origin &&
-        !input.files?.length &&
-        !input.images?.length
-          ? this.consolidation.select(input.text ?? '', [
-              person ? undefined : projectMemory,
-              memory?.automatic,
-            ])
+        configuration.allowAutomaticMemory?.() && !request.hookSubmission && !input.origin
+          ? (memory?.automatic ?? sharedProject)
           : undefined
       const owner = target?.automation
-      const admission = owner ? this.consolidation.begin(request.sessionId, owner.key) : undefined
+      const admission = owner
+        ? this.consolidation.begin(request.sessionId, owner.key, true)
+        : undefined
       const openWorkspace =
         this.options.open ??
         ((options: ConversationWorkspaceOptions) =>
@@ -1620,7 +1616,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           }
       }
       const allow = configuration.allowAutomaticMemory
-      const messageId = request.message.messageId
+      const messageId = request.message.messageId ?? submittedRef
       if (
         !signal.aborted &&
         run.presentation?.status === 'completed' &&
@@ -1644,19 +1640,28 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             selected.context.id,
             target
           ),
+          projectMemory:
+            sharedProject && sharedProject !== target
+              ? this.reviews.observeMemory(
+                  request.sessionId,
+                  messageId,
+                  selected.context.id,
+                  sharedProject
+                )
+              : undefined,
           input: { id: messageId, text: input.text },
           reflection,
           promptLanguage: request.locale === 'zh-CN' ? 'zh' : 'en',
-          authorized: () => {
+          authorized: (scope = owner.kind) => {
             authorization.assertCurrent()
             const roots = this.options.projectRoots?.(request.sessionId)
             return (
               !signal.aborted &&
               !memoryActivation?.aborted &&
-              (owner.kind !== 'person' || !peopleActivation?.aborted) &&
+              (scope !== 'person' || !peopleActivation?.aborted) &&
               !!this.options.memoryForRun?.() &&
               allow() &&
-              (owner.kind !== 'project' || (roots?.length === 1 && roots[0] === registered[0]))
+              (scope !== 'project' || (roots?.length === 1 && roots[0] === registered[0]))
             )
           },
         })

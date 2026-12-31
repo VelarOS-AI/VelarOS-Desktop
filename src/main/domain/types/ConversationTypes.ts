@@ -145,6 +145,7 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   routingBrief?: () => SessionBriefRunApi | undefined
   onEnvironment?: (event: TaskObservation) => void
   allowToolSetup?: () => boolean
+  allowAutomaticMemory?: () => boolean
   assistantModel?: false | AuxiliaryModel
   /** 当前发送使用的协议；省略跟随 Runtime 默认。 */
   toolProtocol?: 'tools' | 'text'

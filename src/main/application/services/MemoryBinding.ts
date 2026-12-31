@@ -193,7 +193,7 @@ export function activeMemoryScope(
   }
   return {
     automation: scope.automation,
-    list: async (signal) => scope.list(active(signal)),
+    list: async (signal, ...args) => scope.list(active(signal), ...args),
     listCurrent: async (signal) => scope.listCurrent(active(signal)),
     save: async (input, signal) => {
       const current = active(signal)

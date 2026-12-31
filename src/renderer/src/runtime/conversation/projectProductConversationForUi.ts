@@ -410,9 +410,13 @@ function projectUsageLedger(records: ChatUsageRecords): ConversationRuntimeView[
 export function projectConversationRuntimeForUi(
   runtime: ChatRuntimeState
 ): ConversationRuntimeView {
+  // 从乐观发送到首个回合沿用居中提示，避免等待宿主通知时先闪出主模型状态。
+  const opening =
+    runtime.status === 'running' &&
+    (runtime.teamPhase === 'creating-task' || runtime.teamPhase === 'preparing')
   const runtimeView = {
     status: runtime.status,
-    taskActivity: runtime.taskActivity,
+    taskActivity: opening && !runtime.taskActivity ? ('orient' as const) : runtime.taskActivity,
     goalStatus: runtime.goalStatus,
     teamPhase:
       runtime.teamPhase && isConversationTeamExecutionPhase(runtime.teamPhase)

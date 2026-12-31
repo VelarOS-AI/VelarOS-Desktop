@@ -48,6 +48,7 @@ interface UsePreferencesSettingsReturn {
   updateChannel: PreferencesSelectControl<DesktopUpdateChannel> & {
     label: string
     hint: string
+    visible: boolean
   }
   productAnalytics: {
     label: string
@@ -173,6 +174,7 @@ export function usePreferencesSettings(): UsePreferencesSettingsReturn {
     updateChannel: {
       label: t('settings.updateChannelLabel'),
       hint: t('settings.updateChannelHint'),
+      visible: debugFeaturesEnabled,
       value: desktopUpdate.channel,
       disabled: desktopUpdate.phase === 'restarting',
       options: [

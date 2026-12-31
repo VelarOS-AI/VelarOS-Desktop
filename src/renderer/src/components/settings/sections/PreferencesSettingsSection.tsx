@@ -40,16 +40,21 @@ export function PreferencesSettingsSection(): ReactElement {
           />
         </SettingsRow>
 
-        <SettingsRow title={settings.updateChannel.label} description={settings.updateChannel.hint}>
-          <Select
-            aria-label={settings.updateChannel.label}
-            size="sm"
-            value={settings.updateChannel.value}
-            disabled={settings.updateChannel.disabled}
-            options={settings.updateChannel.options}
-            onChange={settings.updateChannel.onChange}
-          />
-        </SettingsRow>
+        {settings.updateChannel.visible ? (
+          <SettingsRow
+            title={settings.updateChannel.label}
+            description={settings.updateChannel.hint}
+          >
+            <Select
+              aria-label={settings.updateChannel.label}
+              size="sm"
+              value={settings.updateChannel.value}
+              disabled={settings.updateChannel.disabled}
+              options={settings.updateChannel.options}
+              onChange={settings.updateChannel.onChange}
+            />
+          </SettingsRow>
+        ) : null}
 
         <SettingsRow
           title={settings.productAnalytics.label}

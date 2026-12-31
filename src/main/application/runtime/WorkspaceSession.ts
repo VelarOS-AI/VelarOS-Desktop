@@ -198,6 +198,14 @@ export class WorkspaceSession {
       task: options.environmentTask,
       canAnswer: options.canAnswer,
       enabled: options.allowToolSetup,
+      allowRecall: () => {
+        options.assertCurrent()
+        return (
+          !!options.allowAutomaticMemory?.() &&
+          !activation.memory?.aborted &&
+          (!options.person || !activation.people?.aborted)
+        )
+      },
       brief: options.routingBrief,
       context: async (signal) => {
         const { featureHost } = contexts.get(options.sessionId)
@@ -709,7 +717,11 @@ export class WorkspaceSession {
         storage,
         promptLanguage: options.locale === 'en-US' ? 'en' : 'zh',
         resources: [{ close: () => contexts.close() }],
-        prepareSession: (request, signal) => contexts.prepare(request, signal),
+        prepareSession: async (request, signal) => {
+          const prepared = await contexts.prepare(request, signal)
+          if (request.sessionId !== options.sessionId || !prepared.memory) return prepared
+          return { ...prepared, offerMemories: scheduler.offerMemories }
+        },
         node,
         packageEnvironment,
         executionDepth: options.executionDepth,
