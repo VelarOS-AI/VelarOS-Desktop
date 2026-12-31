@@ -3,6 +3,30 @@
   "product": "VelarOS",
   "releases": [
     {
+      "version": "0.3.68",
+      "releasedAt": "2026-12-31",
+      "title": {
+        "zh": "任务复盘记忆与开场按需检索",
+        "en": "Review-based memory and on-demand opening recall"
+      },
+      "added": {
+        "zh": [
+          "自动记忆改由任务复盘模型决定是否保存，支持用户、成员与项目三类归属，并在任务成功后于后台保存。",
+          "开场判断会给出记忆搜索词，系统按主题检索授权的本地记忆库，把命中的原文交给主模型；普通追问继续使用本地主题匹配。",
+          "调试模式下可显示正式版与预览版的更新通道切换入口。"
+        ],
+        "en": [
+          "Automatic memory is now decided by the post-task review model, with user, member and project scopes saved in the background after a successful task.",
+          "The opening decision proposes memory search terms; the runtime looks up authorized local memory by topic and delivers matches to the main model, while ordinary follow-ups keep local topic matching.",
+          "The update channel switch between stable and preview is now shown only in debug mode."
+        ]
+      },
+      "fixed": {
+        "zh": [],
+        "en": []
+      }
+    },
+    {
       "version": "0.3.67",
       "releasedAt": "2026-12-30",
       "title": {
