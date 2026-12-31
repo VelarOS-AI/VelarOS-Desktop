@@ -61,8 +61,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const seeds = new Set()
     for (const edition of ['Lite', 'Pro', 'Core']) {
       seeds.add(
-        await pack('--mac', edition === 'Lite' ? 'lite' : 'pro', edition === 'Core', (config) =>
-          localMacConfig(config, output, edition, args.includes('--dmg'))
+        await pack(
+          '--mac',
+          edition === 'Lite' ? 'lite' : 'pro',
+          edition === 'Core',
+          (config) => localMacConfig(config, output, edition, args.includes('--dmg')),
+          { signMac: false }
         )
       )
     }

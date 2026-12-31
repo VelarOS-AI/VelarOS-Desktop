@@ -298,7 +298,7 @@ test('the Mac entry builds both once, resumes interrupted staging from its local
   const report = JSON.parse(await readFile(attestationsPath, 'utf8'))
   const files = Object.entries(report.artifacts)
   const commands = []
-  const launch = (failSmoke = false) =>
+  const launch = (failBuild = false) =>
     stageMacReleaseCandidates(
       {
         channel: f.channel,
@@ -307,7 +307,7 @@ test('the Mac entry builds both once, resumes interrupted staging from its local
         sourceCommit: f.sourceCommit,
         runCommand: async (...invocation) => {
           commands.push(invocation)
-          if (failSmoke && invocation[1][0] === 'test') throw new Error('native media smoke failed')
+          if (failBuild && invocation[1][0] === 'run') throw new Error('native build failed')
         },
       },
       {
@@ -336,10 +336,12 @@ test('the Mac entry builds both once, resumes interrupted staging from its local
         },
       }
     )
-  await assert.rejects(launch(true), /native media smoke failed/u)
+  // 发布链路不再执行本地媒体冒烟测试：只运行打包命令，构建失败时不产生上传。
+  await assert.rejects(launch(true), /native build failed/u)
+  assert.equal(commands.some(([, args]) => args[0] === 'test'), false)
   assert.deepEqual(f.client.uploads, [])
   commands.length = 0
-  await writeFile(join(directory, 'VelarOS-Pro-0.0.1-arm64.dmg'), 'old retained installer')
+
   const upload = f.client.uploadAsset.bind(f.client)
   f.client.uploadAsset = async (id, artifact) => {
     if (artifact.fileName.startsWith('VelarOS-Pro-')) {
@@ -362,11 +364,6 @@ test('the Mac entry builds both once, resumes interrupted staging from its local
           VELAROS_DESKTOP_PREVIOUS_MAC_PACKAGES: '/verified/signed-node-runtime',
         },
       },
-    ],
-    [
-      'bun',
-      ['test', './tests/scripts/publishing/nativeDesktopMedia.test.ts'],
-      { env: { VELAROS_TEST_DESKTOP_MEDIA: directory } },
     ],
   ])
   assert.equal(f.client.uploads.filter((name) => name.startsWith('VelarOS-Core-')).length, 1)

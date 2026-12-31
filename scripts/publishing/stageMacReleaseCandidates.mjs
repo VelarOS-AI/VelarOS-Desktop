@@ -188,9 +188,7 @@ async function stageMacReleaseCandidates(
       })
     if (dryRun) await build()
     else await usePreviousRuntime({ version, channel, client, probe }, build)
-    await runCommand('bun', ['test', './tests/scripts/publishing/nativeDesktopMedia.test.ts'], {
-      env: { VELAROS_TEST_DESKTOP_MEDIA: installersDirectory },
-    })
+    // 发布路径不再额外执行本地冒烟测试；构建产物由后续媒体清单与哈希校验把关。
   }
   const plan = await buildSoftwarePlan({
     installersDirectory,

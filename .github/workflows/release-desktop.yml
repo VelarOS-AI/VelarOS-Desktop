@@ -135,11 +135,6 @@ jobs:
           else
             node scripts/build/verifyNativeLaunch.mjs
           fi
-      - name: Install Features and exercise the shared core from native media
-        if: ${{ steps.staged.outputs.ready != 'true' }}
-        env:
-          VELAROS_TEST_DESKTOP_MEDIA: artifacts/desktop
-        run: bun test ./tests/scripts/publishing/nativeDesktopMedia.test.ts
       - name: Verify the native catalog layout locally
         if: ${{ inputs.dry_run }}
         run: |

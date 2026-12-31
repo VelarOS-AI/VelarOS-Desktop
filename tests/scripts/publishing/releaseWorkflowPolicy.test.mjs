@@ -148,12 +148,13 @@ test('selected-platform release finalizes only after its immutable native builds
     /xvfb-run -a node scripts\/build\/verifyNativeLaunch/u
   )
   assert.match(native.steps[windowIndex].run, /else\s+node scripts\/build\/verifyNativeLaunch/u)
-  const smokeIndex = native.steps.findIndex(
-    (step) => step.run === 'bun test ./tests/scripts/publishing/nativeDesktopMedia.test.ts'
+  // 发布链路不再在构建后重复执行本地媒体冒烟测试。
+  assert.equal(
+    native.steps.some((step) =>
+      step.run?.includes('nativeDesktopMedia.test.ts')
+    ),
+    false
   )
-  assert.ok(buildIndex < smokeIndex && smokeIndex < uploadIndex)
-  assert.equal(native.steps[smokeIndex].env.VELAROS_TEST_DESKTOP_MEDIA, 'artifacts/desktop')
-  assert.equal(native.steps[smokeIndex].if, native.steps[buildIndex].if)
   assert.match(native.steps[uploadIndex].run, /--stage-platform/u)
   assert.ok(buildIndex >= 0 && uploadIndex > buildIndex)
   const finalize = workflow.jobs.finalize

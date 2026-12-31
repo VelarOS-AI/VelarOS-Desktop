@@ -155,13 +155,15 @@ export function desktopBuildPlan(args, platform, environment = process.env) {
   return { target, profiles, includeCore: coreOnly || (target !== '--dir' && mode === 'core') }
 }
 
-async function buildPayload(target, profile, core, configure, nodePackages) {
+async function buildPayload(target, profile, core, configure, nodePackages, options = {}) {
   const stage = await mkdtemp(join(cache, 'desktop-resources-'))
   try {
     const seed = await prepareDesktopResources(repoRoot, stage, profile, {
       core,
       nodePackages,
-      signMacFeatures: process.platform === 'darwin' && target !== '--dir',
+      // 本机 ad-hoc 验收包没有 Developer ID，跳过对插件和 Node 种子的正式签名。
+      signMacFeatures:
+        process.platform === 'darwin' && target !== '--dir' && options.signMac !== false,
     })
     const environment = {
       ...process.env,
@@ -220,13 +222,14 @@ export async function withNativePackageInputs(build) {
     // All three media share the same signed seed bytes, including the secure timestamp.
     const nodePackages = join(lock, 'node-packages')
     let prepared
-    return await build(async (target, profile, core, configure) => {
+    return await build(async (target, profile, core, configure, options) => {
       prepared ??= prepareNodeRuntimePackages(repoRoot, nodePackages, {
-        signMacSeed: process.platform === 'darwin' && target !== '--dir',
+        signMacSeed:
+          process.platform === 'darwin' && target !== '--dir' && options?.signMac !== false,
         previousMacPackages: process.env.VELAROS_DESKTOP_PREVIOUS_MAC_PACKAGES,
       })
       await prepared
-      return buildPayload(target, profile, core, configure, nodePackages)
+      return buildPayload(target, profile, core, configure, nodePackages, options)
     })
   } finally {
     try {
