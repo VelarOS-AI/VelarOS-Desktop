@@ -6985,37 +6985,23 @@ test('automatic local preferences work with an explicitly selected model and sta
                 topic: statement.includes('周报') ? '周报' : '照片年份分组',
               }
           }
-          let memories
+          let memoryQueries
           if (input.materials.some((item) => item.origin === 'task-decision')) {
             const opening = JSON.parse(input.compiledPrompt)
             openings.push(opening)
-            const match = opening.task.includes('图片')
-              ? '照片'
+            memoryQueries = opening.task.includes('图片')
+              ? ['照片', '年份', '中文']
               : opening.task.includes('周报')
-                ? '周报'
+                ? ['周报']
                 : opening.task.includes('日志')
-                  ? '中文'
+                  ? ['中文']
                   : undefined
-            const index = opening.memories?.findIndex((item) => match && item.text.includes(match))
-            if (index >= 0) {
-              const sources = [index]
-              let summary =
-                match === '照片'
-                  ? '用户习惯按年归档图片。'
-                  : match === '中文'
-                    ? '用户偏好中文答复。'
-                    : '用户的周报通常先写' + opening.memories[index].text.slice(-2) + '。'
-              const language = opening.memories.findIndex((item) => item.text.includes('中文'))
-              if (match === '照片' && language >= 0) {
-                sources.push(language)
-                summary = '用户习惯按年归档图片，并偏好中文答复。'
-              }
-              memories = { sources, summary }
-            }
           }
           yield {
             type: 'text',
-            text: work ? reviewReply({ memory }) : JSON.stringify({ action: 'delegate', memories }),
+            text: work
+              ? reviewReply({ memory })
+              : JSON.stringify({ action: 'delegate', memoryQueries }),
           }
           yield { type: 'finish', reason: 'stop' }
         },
@@ -7063,7 +7049,7 @@ test('automatic local preferences work with an explicitly selected model and sta
     const view = JSON.parse(f.frames.at(-1).materials.find((m) => m.origin === 'runtime-view').text)
     assert.deepEqual(
       view.partitions.runtime.recalledMemory.map((m) => [m.id, m.text]),
-      [['summary', '用户的周报通常先写' + text.slice(-2) + '。']]
+      [[kind + ':auto-rule-weekly-report', text]]
     )
     const sessionId = 'learn-' + kind
     const restored = createConversationRuntime(f.options)
@@ -7093,11 +7079,11 @@ test('automatic local preferences work with an explicitly selected model and sta
   const beforeRecall = openings.length
   await run('recall-album', null, '帮我归档去年拍的图片')
   assert.equal(openings.length, beforeRecall + 1)
-  assert.deepEqual(openings.at(-1).memories, [{ scope: 'user', text: preference }])
+  assert.equal(openings.at(-1).memories, undefined)
   const album = JSON.parse(f.frames.at(-1).materials.find((m) => m.origin === 'runtime-view').text)
   assert.deepEqual(
     album.partitions.runtime.recalledMemory.map((m) => m.text),
-    ['用户习惯按年归档图片。']
+    [preference]
   )
   const local = await memory.forRun()(null)
   const content = '回复默认使用中文'
@@ -7106,7 +7092,7 @@ test('automatic local preferences work with an explicitly selected model and sta
   const view = JSON.parse(f.frames.at(-1).materials.find((m) => m.origin === 'runtime-view').text)
   assert.deepEqual(
     view.partitions.runtime.recalledMemory.map((m) => m.text),
-    ['用户偏好中文答复。']
+    [content]
   )
   const start = openings.length
   await run('recall-combined', null, '帮我归档今年拍的图片')
@@ -7115,8 +7101,8 @@ test('automatic local preferences work with an explicitly selected model and sta
     f.frames.at(-1).materials.find((m) => m.origin === 'runtime-view').text
   )
   assert.deepEqual(
-    combined.partitions.runtime.recalledMemory.map((m) => m.text),
-    ['用户习惯按年归档图片，并偏好中文答复。']
+    combined.partitions.runtime.recalledMemory.map((m) => m.text).sort(),
+    [preference, content].sort()
   )
   await until(() => reviews.some((r) => r.request === '帮我查看日志'))
   await run('recall-none', null, '照片这个词怎么翻译？')

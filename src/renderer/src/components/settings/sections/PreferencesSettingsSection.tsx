@@ -40,7 +40,7 @@ export function PreferencesSettingsSection(): ReactElement {
           />
         </SettingsRow>
 
-        {settings.updateChannel.visible ? (
+        {!!settings.updateChannel.visible && (
           <SettingsRow
             title={settings.updateChannel.label}
             description={settings.updateChannel.hint}
@@ -54,7 +54,7 @@ export function PreferencesSettingsSection(): ReactElement {
               onChange={settings.updateChannel.onChange}
             />
           </SettingsRow>
-        ) : null}
+        )}
 
         <SettingsRow
           title={settings.productAnalytics.label}

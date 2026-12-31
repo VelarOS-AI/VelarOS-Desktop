@@ -720,7 +720,7 @@ export class WorkspaceSession {
         prepareSession: async (request, signal) => {
           const prepared = await contexts.prepare(request, signal)
           if (request.sessionId !== options.sessionId || !prepared.memory) return prepared
-          return { ...prepared, offerMemories: scheduler.offerMemories }
+          return { ...prepared, offerRecall: scheduler.offerRecall }
         },
         node,
         packageEnvironment,
