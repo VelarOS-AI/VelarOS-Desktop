@@ -64,10 +64,6 @@ jobs:
           node scripts/publishing/platformSnapshot.mjs
           bun install --frozen-lockfile
           node scripts/publishing/platformSnapshot.mjs --installed
-      - name: Exercise the retained native installer and core
-        env:
-          VELAROS_TEST_DESKTOP_MEDIA: artifacts/desktop
-        run: bun test ./tests/scripts/publishing/nativeDesktopMedia.test.ts
       - name: Stage and attest verified macOS media without rebuilding
         env:
           VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}

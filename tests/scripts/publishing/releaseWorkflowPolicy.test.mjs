@@ -21,11 +21,11 @@ test('Workbench native release keeps dependency provenance authenticated through
   )
   const native = workflow.jobs.native
   assert.equal(native.environment, 'release-candidates')
-  assert.equal(native.env.GH_TOKEN, '${{ secrets.ONCE_BUILD_TOKEN }}')
+  assert.equal(native.env.GH_TOKEN, '${{ github.token }}')
   const provenanceSteps = native.steps.filter((step) => step.run?.includes('validate-source'))
   assert.equal(provenanceSteps.length, 2)
   for (const step of provenanceSteps) {
-    assert.equal(step.env?.GH_TOKEN ?? native.env.GH_TOKEN, '${{ secrets.ONCE_BUILD_TOKEN }}')
+    assert.equal(step.env?.GH_TOKEN ?? native.env.GH_TOKEN, '${{ github.token }}')
   }
 })
 
@@ -45,7 +45,7 @@ test('macOS Actions publishes only explicitly dispatched immutable native builds
   assert.equal(workflow.concurrency['cancel-in-progress'], false)
   assert.deepEqual(workflow.permissions, { contents: 'read' })
   const job = workflow.jobs.release
-  assert.equal(job['runs-on'], 'macos-26')
+  assert.equal(job['runs-on'], "${{ inputs.runner || 'macos-26' }}")
   assert.equal(job.env.VELAROS_DESKTOP_UPDATES, 'core')
   assert.equal(job.environment, 'release-candidates')
   for (const step of job.steps.filter((step) => step.uses)) {
@@ -140,14 +140,11 @@ test('selected-platform release finalizes only after its immutable native builds
   const uploadIndex = native.steps.findIndex(
     (step) => step.name === 'Upload immutable native stage'
   )
-  const windowIndex = native.steps.findIndex((step) => step.run?.includes('verifyNativeLaunch.mjs'))
-  assert.ok(buildIndex < windowIndex && windowIndex < uploadIndex)
-  assert.equal(native.steps[windowIndex].if, '${{ inputs.dry_run }}')
-  assert.match(
-    native.steps[windowIndex].run,
-    /xvfb-run -a node scripts\/build\/verifyNativeLaunch/u
+  // 远端只负责打包上传：构建后不再执行窗口启动冒烟校验。
+  assert.equal(
+    native.steps.some((step) => step.run?.includes('verifyNativeLaunch.mjs')),
+    false
   )
-  assert.match(native.steps[windowIndex].run, /else\s+node scripts\/build\/verifyNativeLaunch/u)
   // 发布链路不再在构建后重复执行本地媒体冒烟测试。
   assert.equal(
     native.steps.some((step) =>

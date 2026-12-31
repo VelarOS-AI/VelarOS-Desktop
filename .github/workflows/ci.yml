@@ -1,9 +1,7 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+  # 测试在本地执行；远端 CI 不再随 push / PR 自动重复跑测试。
   workflow_dispatch:
 
 permissions:

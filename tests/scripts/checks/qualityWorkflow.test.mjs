@@ -10,7 +10,7 @@ test('CI partitions the complete local gate once within read-only five-minute jo
   const workflow = parse(
     await readFile(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8')
   )
-  assert.deepEqual(Object.keys(workflow.on).sort(), ['pull_request', 'push', 'workflow_dispatch'])
+  assert.deepEqual(Object.keys(workflow.on).sort(), ['workflow_dispatch'])
   assert.deepEqual(workflow.permissions, { contents: 'read' })
   assert.equal(workflow.concurrency['cancel-in-progress'], true)
   assert.equal(workflow.jobs.check['timeout-minutes'], 5)

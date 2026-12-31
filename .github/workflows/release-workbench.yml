@@ -333,22 +333,6 @@ jobs:
           }
           NODE
 
-      - name: Prepare browser for native interaction tests
-        if: steps.reuse.outputs.available != 'true'
-        run: bunx --no-install playwright install --with-deps chromium
-      - name: Verify Vue navigation and script isolation on Windows
-        if: runner.os == 'Windows' && steps.reuse.outputs.available != 'true'
-        run: |
-          bun test tests/workbench-vue-language-service.test.ts
-          node --test --test-name-pattern='registered scripts run|access scope controls native writes' scripts/test/conversationRuntime.test.mjs
-      - name: Run native checks and runtime probes
-        if: steps.reuse.outputs.available != 'true'
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run -a bun run check
-          else
-            bun run check
-          fi
       - name: Prepare Apple signing and notarization
         if: runner.os == 'macOS' && steps.reuse.outputs.available != 'true'
         env:
@@ -476,7 +460,6 @@ jobs:
         env:
           WINDOWS_PROBE_CANDIDATE: ${{ inputs.windows_probe_candidate }}
         run: |
-          node --test tests/windows-update.test.mjs tests/windows-installer.test.mjs
           if [[ -z "$WINDOWS_PROBE_CANDIDATE" ]]; then
             node scripts/release/verifyWindowsArchiveUpdate.mjs artifacts/desktop/win-unpacked "artifacts/desktop/VelarOS-Workbench-$RELEASE_VERSION-win-x64.zip" src/main/updates/WindowsArchiveUpdater.ts
             node scripts/release/verifyWindowsArchiveUpdate.mjs artifacts/desktop/win-unpacked "artifacts/desktop/VelarOS-Workbench-$RELEASE_VERSION-win-x64.zip" src/main/updates/WindowsArchiveUpdater.ts on-quit

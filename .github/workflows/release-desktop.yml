@@ -127,14 +127,6 @@ jobs:
       - name: Build Lite and Pro with one core update
         if: ${{ steps.staged.outputs.ready != 'true' }}
         run: bun run scripts:run "package:$PACKAGE_TARGET:both"
-      - name: Verify the packaged main window on a build-only run
-        if: ${{ inputs.dry_run }}
-        run: |
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            xvfb-run -a node scripts/build/verifyNativeLaunch.mjs
-          else
-            node scripts/build/verifyNativeLaunch.mjs
-          fi
       - name: Verify the native catalog layout locally
         if: ${{ inputs.dry_run }}
         run: |

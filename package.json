@@ -28,7 +28,8 @@
     "check": "node scripts/checks/runQualityChecks.mjs",
     "lint": "biome lint .",
     "typecheck": "node scripts/typecheck/runTypecheckPartitions.mjs",
-    "format": "biome format --write ."
+    "format": "biome format --write .",
+    "release:remote": "node scripts/publishing/releaseRemoteDesktop.mjs"
   },
   "devDependencies": {
     "@babel/core": "^8.0.1",
